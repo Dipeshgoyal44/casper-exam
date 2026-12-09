@@ -245,6 +245,9 @@ function VideoStorage() {
           <ButtonLink href="/videos" variant="secondary" icon="play">
             See your videos
           </ButtonLink>
+          <ButtonLink href="/camera-check" variant="secondary">
+            Camera check
+          </ButtonLink>
           <Button variant="danger" disabled={!usage?.count} onClick={clear}>
             Delete all videos
           </Button>

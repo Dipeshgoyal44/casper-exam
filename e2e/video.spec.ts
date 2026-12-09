@@ -96,9 +96,9 @@ test("a recorder that never produces video (seen on iPhone) doesn't hang, and th
   await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Finish answer" }).click();
 
-  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 40_000 });
   const issue = page.getByTestId("video-issue");
-  await expect(issue).toContainText("Question 1: the phone never finished the recording.");
+  await expect(issue).toContainText("Question 1: the phone never finished the recording");
   await expect(issue).toContainText("Question 2:");
   await expect(page.getByText("This video didn’t save.").first()).toBeVisible();
 });
@@ -132,4 +132,16 @@ test("recorded answers are listed on Your videos, playable and linked from Setti
 
   await page.goto("/progress");
   await expect(page.getByRole("link", { name: "Your videos" })).toBeVisible();
+});
+
+test("camera check records test clips and reports what happened", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "Camera check" }).click();
+  await page.getByRole("button", { name: "Start the check" }).click();
+  const report = page.getByTestId("camera-report");
+  await expect(report).toContainText("Camera: ok", { timeout: 10_000 });
+  await expect(report).toContainText("Done at", { timeout: 60_000 });
+  await expect(report).toContainText("— C · phone’s defaults");
+  await expect(report).toContainText("storage: ok");
 });

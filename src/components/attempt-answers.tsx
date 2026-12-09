@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { shareVideo, videoFileName } from "@/lib/share-video";
 import { deleteRecording, recordingsFor, saveAttempt, type Attempt, type Recording } from "@/lib/db";
@@ -37,8 +38,12 @@ export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; quest
           <p className="font-semibold">Some video didn’t save</p>
           <p className="mt-1 text-sm">{attempt.videoIssue}</p>
           <p className="mt-2 text-sm">
-            Your ratings still count. Please send a screenshot of this to whoever set up the app, so it can be fixed.
+            Your ratings still count. To help fix it, run the camera check and send a screenshot of this and the check’s report to
+            whoever set up the app.
           </p>
+          <Link href="/camera-check" className="mt-1 inline-flex items-center gap-1 min-h-11 font-semibold underline underline-offset-4">
+            Run the camera check
+          </Link>
         </Card>
       )}
       {questions.map((q, i) => (
@@ -85,8 +90,12 @@ function VideoAnswers({ attempt, questions }: { attempt: Attempt; questions: [st
           <p className="font-semibold">Some video didn’t save</p>
           <p className="mt-1 text-sm">{attempt.videoIssue}</p>
           <p className="mt-2 text-sm">
-            Your ratings still count. Please send a screenshot of this to whoever set up the app, so it can be fixed.
+            Your ratings still count. To help fix it, run the camera check and send a screenshot of this and the check’s report to
+            whoever set up the app.
           </p>
+          <Link href="/camera-check" className="mt-1 inline-flex items-center gap-1 min-h-11 font-semibold underline underline-offset-4">
+            Run the camera check
+          </Link>
         </Card>
       )}
       {questions.map((q, i) => {

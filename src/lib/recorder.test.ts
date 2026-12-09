@@ -64,7 +64,7 @@ describe("AnswerRecorder", () => {
     FakeRec.mode = "dies";
     const r = make();
     expect((await r.stop()).size).toBe(0);
-    expect(r.issue).toBe("the phone never finished the recording");
+    expect(r.issue).toMatch(/^the phone never finished the recording \[video\/mp4; started no; state at stop inactive\]$/);
   });
 
   it("falls back to simpler settings when the preferred ones fail", async () => {

@@ -88,9 +88,11 @@ export class AnswerRecorder {
   private finish!: () => void;
   private errorName = "";
   private gotStopEvent = false;
+  private gotStartEvent = false;
+  private stateAtStop = "";
 
-  /** How long stop() waits for the browser before giving up. */
-  static STOP_TIMEOUT_MS = 4000;
+  /** How long stop() waits for the browser before giving up. Phones can be slow to finish a video. */
+  static STOP_TIMEOUT_MS = 12_000;
 
   constructor(stream: MediaStream, Rec: typeof MediaRecorder = MediaRecorder) {
     const type = pickMimeType((t) => Rec.isTypeSupported(t));
@@ -133,6 +135,9 @@ export class AnswerRecorder {
     r.ondataavailable = (e) => {
       if (e.data && e.data.size) this.chunks.push(e.data);
     };
+    r.onstart = () => {
+      this.gotStartEvent = true;
+    };
     r.onstop = () => {
       this.gotStopEvent = true;
       this.finish?.();
@@ -147,12 +152,14 @@ export class AnswerRecorder {
   /** Why the recording came out empty, in plain words (empty string if it didn't). */
   get issue(): string {
     if (this.chunks.length) return "";
-    if (this.errorName) return `the recorder stopped with an error (${this.errorName})`;
-    if (!this.gotStopEvent) return "the phone never finished the recording";
-    return "the phone recorded no video data";
+    const detail = ` [${this.mimeType || "no type"}; started ${this.gotStartEvent ? "yes" : "no"}; state at stop ${this.stateAtStop || "?"}]`;
+    if (this.errorName) return `the recorder stopped with an error (${this.errorName})${detail}`;
+    if (!this.gotStopEvent) return `the phone never finished the recording${detail}`;
+    return `the phone recorded no video data${detail}`;
   }
 
   stop(): Promise<Blob> {
+    this.stateAtStop ||= this.rec.state;
     if (this.rec.state === "inactive") {
       // Already stopped (or never really started): let any last data event land, then finish.
       setTimeout(this.finish, 300);

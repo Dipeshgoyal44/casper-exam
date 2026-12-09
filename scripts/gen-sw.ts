@@ -34,6 +34,7 @@ const routes = [
   "/interview",
   "/profession",
   "/videos",
+  "/camera-check",
   ...ALL_SCENARIOS.map((s) => `/session/${s.id}`),
 ];
 
