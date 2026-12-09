@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource/baloo-2/600.css";
+@import "@fontsource/baloo-2/800.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Theme tokens. Two candidate directions while we choose:
+ *   [data-dir="bush"]   — "Bush walk": calm storybook greens, honey and clay.
+ *   [data-dir="paddock"] — "Sunny paddock": bright mint, sunshine and coral.
+ * All text/background pairs meet WCAG AA (4.5:1) or better.
+ */
+:root,
+[data-dir="bush"] {
+  --bg: #f7f3e8;
+  --surface: #fffdf7;
+  --surface-2: #e8efdf;
+  --ink: #1f2a1e;
+  --ink-soft: #4a5a47;
+  --primary: #2f6b3f;
+  --primary-ink: #ffffff;
+  --accent: #c8752e;
+  --accent-soft: #f6dfc4;
+  --accent-ink: #5a2f0a;
+  --ring: #2f6b3f;
+  --border: #d9d3c1;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+  --radius-card: 1.5rem;
+  --m-body: #8a5a3b;
+  --m-belly: #c79a72;
+  --m-fleck: #6b4228;
+  --m-beak: #e3a857;
+  --m-leaf: #4f8a3c;
+  --m-ink: #2a1a10;
+  --m-cheek: #e8907a;
+  --m-ear: #5b3a26;
+}
+
+.dark[data-dir="bush"],
+[data-dir="bush"] .dark,
+.dark {
+  --bg: #141b15;
+  --surface: #1d2620;
+  --surface-2: #26332a;
+  --ink: #eef2e6;
+  --ink-soft: #b9c6b4;
+  --primary: #8fd19e;
+  --primary-ink: #10251a;
+  --accent: #f0a35a;
+  --accent-soft: #3d2c1c;
+  --accent-ink: #ffd9b0;
+  --ring: #8fd19e;
+  --border: #334036;
+  --m-belly: #b28562;
+}
+
+[data-dir="paddock"] {
+  --bg: #fffaf0;
+  --surface: #ffffff;
+  --surface-2: #dcf5e6;
+  --ink: #1c2433;
+  --ink-soft: #4b5568;
+  --primary: #16794a;
+  --primary-ink: #ffffff;
+  --accent: #f2b632;
+  --accent-soft: #fff0c7;
+  --accent-ink: #5c3d00;
+  --coral: #e8604c;
+  --edge: #1c2433;
+  --ring: #16794a;
+  --border: #e6e0d2;
+  --font-display: "Baloo 2", "Nunito Variable", system-ui, sans-serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+  --radius-card: 1.75rem;
+  --m-body: #f4e6d0;
+  --m-belly: #fffaf2;
+  --m-ear: #3a3330;
+  --m-ink: #1c1614;
+  --m-cheek: #f08080;
+  --m-leaf: #16794a;
+  --m-beak: #e3a857;
+  --m-fleck: #3a3330;
+}
+
+[data-dir="paddock"].dark,
+[data-dir="paddock"] .dark {
+  --bg: #121826;
+  --surface: #1b2335;
+  --surface-2: #1d3a30;
+  --ink: #f2f4f8;
+  --ink-soft: #c0c7d4;
+  --primary: #5fd49a;
+  --primary-ink: #0b2418;
+  --accent: #ffcf5c;
+  --accent-soft: #3b3120;
+  --accent-ink: #ffe6a8;
+  --coral: #ff8b78;
+  --edge: #46557a;
+  --ring: #5fd49a;
+  --border: #2c364b;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-coral: var(--coral);
+  --color-line: var(--border);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --radius-card: var(--radius-card);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(-2deg); }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.anim-bob { animation: bob 3.2s ease-in-out infinite; }
+.anim-pop { animation: pop 0.45s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

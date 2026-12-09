@@ -1,0 +1,71 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  attemptsFor,
+  exportBackup,
+  getCards,
+  getProfile,
+  getSettings,
+  importBackup,
+  listAttempts,
+  parseBackup,
+  recordingsFor,
+  resetDbForTests,
+  saveAttempt,
+  saveCard,
+  saveProfile,
+  saveRecording,
+  deleteRecording,
+} from "./db";
+import { newCard } from "./srs";
+
+beforeEach(async () => {
+  await resetDbForTests();
+});
+
+describe("local storage", () => {
+  it("saves and reads the profile, with default settings", async () => {
+    expect(await getProfile()).toBeNull();
+    await saveProfile({ name: "Sam", testDate: "2027-03-13", daysPerWeek: 5, createdAt: 1 });
+    expect((await getProfile())!.name).toBe("Sam");
+    expect((await getSettings()).reflectionSeconds).toBe(30);
+  });
+
+  it("lists attempts newest first and by scenario", async () => {
+    await saveAttempt({ id: "a", scenarioId: "s1", mode: "typed", createdAt: 1 });
+    await saveAttempt({ id: "b", scenarioId: "s1", mode: "typed", createdAt: 3 });
+    await saveAttempt({ id: "c", scenarioId: "s2", mode: "typed", createdAt: 2 });
+    expect((await listAttempts()).map((a) => a.id)).toEqual(["b", "c", "a"]);
+    expect((await attemptsFor("s1")).map((a) => a.id)).toEqual(["b", "a"]);
+  });
+
+  it("stores and deletes recordings on device", async () => {
+    const blob = new Blob(["x"], { type: "video/webm" });
+    await saveRecording({ id: "r1", attemptId: "a", question: 0, blob, mimeType: "video/webm", createdAt: 1 });
+    expect(await recordingsFor("a")).toHaveLength(1);
+    await deleteRecording("r1");
+    expect(await recordingsFor("a")).toHaveLength(0);
+  });
+});
+
+describe("backup", () => {
+  it("round-trips through export and import, without videos", async () => {
+    await saveProfile({ name: "Sam", testDate: null, daysPerWeek: 4, createdAt: 1 });
+    await saveAttempt({ id: "a", scenarioId: "s1", mode: "video", createdAt: 1, recordingIds: ["r1"], ratings: { empathy: 3 } });
+    await saveCard(newCard("s1", 5));
+    const text = JSON.stringify(await exportBackup(10));
+    expect(text).not.toContain("r1");
+
+    await resetDbForTests();
+    await importBackup(parseBackup(text));
+    expect((await getProfile())!.daysPerWeek).toBe(4);
+    expect((await listAttempts())[0].ratings).toEqual({ empathy: 3 });
+    expect(Object.keys(await getCards())).toEqual(["s1"]);
+  });
+
+  it("rejects files that aren't backups", () => {
+    expect(() => parseBackup('{"hello":1}')).toThrow(/doesn’t look like/);
+    expect(() => parseBackup('{"app":"paws-and-think","version":99,"attempts":[],"cards":[]}')).toThrow(/newer version/);
+    expect(() => parseBackup("not json")).toThrow();
+  });
+});

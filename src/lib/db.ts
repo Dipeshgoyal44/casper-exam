@@ -1,0 +1,199 @@
+/**
+ * Local-first storage in IndexedDB. Nothing leaves the device unless the user
+ * exports a backup file themselves.
+ */
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { Aspect } from "@/content/types";
+import type { AspectStats, Card } from "./srs";
+
+export type Profile = {
+  name: string;
+  /** YYYY-MM-DD, or null if not booked yet. */
+  testDate: string | null;
+  daysPerWeek: number;
+  createdAt: number;
+};
+
+export type Settings = {
+  theme: "system" | "light" | "dark";
+  reflectionSeconds: number;
+  mmiReadingSeconds: number;
+  readAloud: boolean;
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system",
+  reflectionSeconds: 30,
+  mmiReadingSeconds: 120,
+  readAloud: false,
+};
+
+export type AttemptMode = "typed" | "video" | "mmi" | "drive";
+
+export type Attempt = {
+  id: string;
+  scenarioId: string;
+  mode: AttemptMode;
+  createdAt: number;
+  /** Typed answers, one per question. */
+  answers?: [string, string];
+  /** Recording ids, one per question (video mode). */
+  recordingIds?: string[];
+  ratings?: Partial<Record<Aspect, number>>;
+  improve?: string;
+  /** Set when this attempt is a redo of an earlier one. */
+  redoOf?: string;
+  /** Feedback giver's notes (drive mode). */
+  partnerNotes?: string;
+};
+
+export type Recording = { id: string; attemptId: string; question: number; blob: Blob; mimeType: string; createdAt: number };
+
+interface PawsDB extends DBSchema {
+  kv: { key: string; value: unknown };
+  attempts: { key: string; value: Attempt; indexes: { byScenario: string; byDate: number } };
+  cards: { key: string; value: Card };
+  recordings: { key: string; value: Recording; indexes: { byAttempt: string } };
+}
+
+const DB_NAME = "paws-and-think";
+let dbPromise: Promise<IDBPDatabase<PawsDB>> | null = null;
+
+export function db(): Promise<IDBPDatabase<PawsDB>> {
+  dbPromise ??= openDB<PawsDB>(DB_NAME, 1, {
+    upgrade(d) {
+      d.createObjectStore("kv");
+      const a = d.createObjectStore("attempts", { keyPath: "id" });
+      a.createIndex("byScenario", "scenarioId");
+      a.createIndex("byDate", "createdAt");
+      d.createObjectStore("cards", { keyPath: "scenarioId" });
+      const r = d.createObjectStore("recordings", { keyPath: "id" });
+      r.createIndex("byAttempt", "attemptId");
+    },
+  });
+  return dbPromise;
+}
+
+/** For tests. */
+export async function resetDbForTests() {
+  if (dbPromise) (await dbPromise).close();
+  dbPromise = null;
+  await new Promise<void>((res, rej) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => res();
+    req.onerror = () => rej(req.error);
+  });
+}
+
+export const uid = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+// ---- key/value ----
+export async function getProfile() {
+  return ((await (await db()).get("kv", "profile")) as Profile | undefined) ?? null;
+}
+export async function saveProfile(p: Profile) {
+  await (await db()).put("kv", p, "profile");
+}
+export async function getSettings(): Promise<Settings> {
+  return { ...DEFAULT_SETTINGS, ...((await (await db()).get("kv", "settings")) as Partial<Settings> | undefined) };
+}
+export async function saveSettings(s: Settings) {
+  await (await db()).put("kv", s, "settings");
+}
+export async function getAspectStats(): Promise<AspectStats> {
+  return ((await (await db()).get("kv", "aspectStats")) as AspectStats | undefined) ?? {};
+}
+export async function saveAspectStats(s: AspectStats) {
+  await (await db()).put("kv", s, "aspectStats");
+}
+
+// ---- attempts & cards ----
+export async function saveAttempt(a: Attempt) {
+  await (await db()).put("attempts", a);
+}
+export async function getAttempt(id: string) {
+  return (await db()).get("attempts", id);
+}
+export async function listAttempts(): Promise<Attempt[]> {
+  return (await (await db()).getAllFromIndex("attempts", "byDate")).reverse();
+}
+export async function attemptsFor(scenarioId: string) {
+  return (await (await db()).getAllFromIndex("attempts", "byScenario", scenarioId)).sort((a, b) => b.createdAt - a.createdAt);
+}
+export async function getCards(): Promise<Record<string, Card>> {
+  const all = await (await db()).getAll("cards");
+  return Object.fromEntries(all.map((c) => [c.scenarioId, c]));
+}
+export async function saveCard(c: Card) {
+  await (await db()).put("cards", c);
+}
+
+// ---- recordings (stay on device) ----
+export async function saveRecording(r: Recording) {
+  await (await db()).put("recordings", r);
+}
+export async function recordingsFor(attemptId: string) {
+  return (await (await db()).getAllFromIndex("recordings", "byAttempt", attemptId)).sort((a, b) => a.question - b.question);
+}
+export async function deleteRecording(id: string) {
+  await (await db()).delete("recordings", id);
+}
+
+// ---- backup ----
+export const BACKUP_VERSION = 1;
+export type Backup = {
+  app: "paws-and-think";
+  version: number;
+  exportedAt: number;
+  profile: Profile | null;
+  settings: Settings;
+  aspectStats: AspectStats;
+  attempts: Attempt[];
+  cards: Card[];
+};
+
+/** Videos are not included: they're large and stay on this device. */
+export async function exportBackup(now = Date.now()): Promise<Backup> {
+  const d = await db();
+  return {
+    app: "paws-and-think",
+    version: BACKUP_VERSION,
+    exportedAt: now,
+    profile: await getProfile(),
+    settings: await getSettings(),
+    aspectStats: await getAspectStats(),
+    attempts: (await d.getAll("attempts")).map((a) => ({ ...a, recordingIds: undefined })),
+    cards: await d.getAll("cards"),
+  };
+}
+
+export function parseBackup(text: string): Backup {
+  const data = JSON.parse(text);
+  if (data?.app !== "paws-and-think" || typeof data.version !== "number") {
+    throw new Error("This doesn’t look like a Paws and Think backup file.");
+  }
+  if (data.version > BACKUP_VERSION) {
+    throw new Error("This backup is from a newer version of the app. Update the app and try again.");
+  }
+  if (!Array.isArray(data.attempts) || !Array.isArray(data.cards)) {
+    throw new Error("The backup file is incomplete.");
+  }
+  return data as Backup;
+}
+
+/** Replaces practice history with the backup. Recordings on this device are kept. */
+export async function importBackup(b: Backup) {
+  const d = await db();
+  const tx = d.transaction(["kv", "attempts", "cards"], "readwrite");
+  await tx.objectStore("attempts").clear();
+  await tx.objectStore("cards").clear();
+  for (const a of b.attempts) await tx.objectStore("attempts").put(a);
+  for (const c of b.cards) await tx.objectStore("cards").put(c);
+  if (b.profile) await tx.objectStore("kv").put(b.profile, "profile");
+  await tx.objectStore("kv").put({ ...DEFAULT_SETTINGS, ...b.settings }, "settings");
+  await tx.objectStore("kv").put(b.aspectStats ?? {}, "aspectStats");
+  await tx.done;
+}
