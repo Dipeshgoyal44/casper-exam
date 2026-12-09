@@ -14,9 +14,9 @@ A calm, friendly practice app for the **Casper** test and **MMI**, built for a f
 | --- | --- | --- |
 | 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | Done |
 | 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with optional breaks, drive & hike mode (offline, big buttons, read-aloud, two players, roles swap), offline service worker, delete-all-videos with storage readout | Done |
-| 3 · Extras | MMI stations with follow-ups, progress charts, 80+ scenarios, optional AI feedback (only if approved) | Later |
+| 3 · Extras | MMI stations (1, 3 or a full 8-station circuit) with timed follow-ups and changeovers, progress charts (sessions per week, each skill’s trend with a table view), 83 original scenarios | Done (AI feedback not added: waiting on your OK) |
 
-Content so far: 31 original scenarios (`docs/review/sample-scenarios.md` has the first 10), 9 lessons.
+Content: 83 original scenarios across vet, study, work, friends & whānau and community settings (all in `docs/review/scenarios.md` for review), 9 lessons. Regenerate the review file with `npm run scenarios:md`.
 
 ## Run it
 
@@ -68,6 +68,9 @@ Tested here (automated):
 - **Video:** record → replay → delete with Chromium’s fake camera; the no-camera “answer out loud” path; delete all videos in Settings.
 - **Full mock:** 4 video + 7 typed in order, 10-minute and 5-minute optional breaks (skip and run-out), summary.
 - **Drive & hike:** names, roles swapping each round, feedback ratings saved only for the person preparing.
+- **MMI:** reading time choice, 8-minute station, follow-ups appearing over time and on demand, 3-station circuit with changeovers, review.
+- **Progress charts:** weekly sessions, skill trend values and the table view.
+- **Content:** 80+ scenarios, every setting and skill well covered, te ao Māori and rural situations included, every acted scene has dialogue.
 - **Offline:** after one visit, the app reloads and navigates with the network switched off (pages, fonts and scripts precached by the service worker).
 - **Screen sizes:** Pixel 7 and iPhone 15 viewports.
 - **Contrast:** all colour pairs checked against WCAG AA in light and dark.

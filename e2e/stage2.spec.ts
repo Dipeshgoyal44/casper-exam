@@ -82,5 +82,5 @@ test("drive & hike: two players, swap roles, only her rounds count", async ({ pa
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Close" }).click();
   await page.goto("/progress");
-  await expect(page.getByText("· drive")).toHaveCount(1);
+  await expect(page.getByText("· Drive & hike")).toHaveCount(1);
 });

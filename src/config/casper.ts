@@ -172,7 +172,7 @@ export const CONFLICTS: Conflict[] = [
   {
     id: "mmi-reading",
     summary: "Massey says you get “a short time” to read each MMI station but doesn’t give an exact number.",
-    whatWeDo: "MMI mode defaults to 2 minutes of reading. You can change it in settings.",
+    whatWeDo: "MMI mode defaults to 2 minutes of reading. You can pick 1, 2 or 3 minutes before you start.",
     sources: ["massey-bvsc"],
   },
 ];

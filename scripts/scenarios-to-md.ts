@@ -1,14 +1,14 @@
-/** Renders scenarios as Markdown for human review: npx tsx scripts/scenarios-to-md.ts > docs/review/sample-scenarios.md */
-import { SAMPLE_SCENARIOS } from "../src/content/scenarios/sample";
+/** Renders every scenario as Markdown for human review: npm run scenarios:md */
+import { ALL_SCENARIOS } from "../src/content/scenarios";
 import { ASPECT_LABEL, SETTING_LABEL } from "../src/content/types";
 
 const out: string[] = [
-  "# Sample scenarios for review (10)",
+  `# All scenarios for review (${ALL_SCENARIOS.length})`,
   "",
   "_All scenarios are original and made up for practice. They are not real Casper questions and aren’t adapted from any paid prep material._",
   "",
 ];
-for (const s of SAMPLE_SCENARIOS) {
+for (const s of ALL_SCENARIOS) {
   out.push(`## ${s.id} · ${s.title}`, "");
   out.push(
     `**Setting:** ${SETTING_LABEL[s.setting]} · **Aspects:** ${s.aspects.map((a) => ASPECT_LABEL[a]).join(", ")} · **Style:** ${s.presentation === "scene" ? "acted scene (like Casper’s video-based prompts)" : "word-based"}${s.tags?.length ? ` · **Tags:** ${s.tags.join(", ")}` : ""}`,

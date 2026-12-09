@@ -30,6 +30,7 @@ const routes = [
   "/review",
   "/mock",
   "/drive",
+  "/mmi",
   ...ALL_SCENARIOS.map((s) => `/session/${s.id}`),
 ];
 

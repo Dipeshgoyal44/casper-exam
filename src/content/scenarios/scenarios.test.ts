@@ -21,9 +21,20 @@ describe("scenario bank", () => {
     }
   });
 
+  it("has 80+ scenarios across every setting", () => {
+    expect(ALL_SCENARIOS.length).toBeGreaterThanOrEqual(80);
+    for (const setting of ["vet", "study", "work", "friendship", "ethics"])
+      expect(ALL_SCENARIOS.filter((s) => s.setting === setting).length, setting).toBeGreaterThanOrEqual(10);
+  });
+
+  it("every scene has at least one line of dialogue", () => {
+    for (const s of ALL_SCENARIOS.filter((x) => x.presentation === "scene"))
+      expect(s.prompt.split("\n").some((l) => parseDialogue(l)), s.id).toBe(true);
+  });
+
   it("covers every aspect, several times", () => {
     for (const a of ASPECTS) {
-      expect(ALL_SCENARIOS.filter((s) => s.aspects.includes(a)).length, a).toBeGreaterThanOrEqual(3);
+      expect(ALL_SCENARIOS.filter((s) => s.aspects.includes(a)).length, a).toBeGreaterThanOrEqual(15);
     }
   });
 

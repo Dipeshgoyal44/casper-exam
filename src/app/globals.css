@@ -140,3 +140,10 @@ h1, h2, h3, .font-display {
   }
   .motion-hide { display: none !important; }
 }
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

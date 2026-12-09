@@ -9,7 +9,7 @@ import { Button, Card, cx } from "./ui";
 /** Shows an attempt's answers: typed text, or on-device video recordings with replay and delete. */
 export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; questions: [string, string] }) {
   if (attempt.mode === "video") return <VideoAnswers attempt={attempt} questions={questions} />;
-  if (attempt.mode === "drive")
+  if (attempt.mode === "drive" || attempt.mode === "mmi")
     return (
       <section className="mt-6 space-y-4">
         {questions.map((q, i) => (
@@ -18,7 +18,7 @@ export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; quest
               <span className="text-primary mr-1">{i + 1}.</span>
               {q}
             </p>
-            <p className="mt-2 text-ink-faint italic">Answered out loud in Drive &amp; hike.</p>
+            <p className="mt-2 text-ink-faint italic">{attempt.mode === "mmi" ? "Answered out loud at an MMI station." : "Answered out loud in Drive & hike."}</p>
           </Card>
         ))}
         {attempt.partnerNotes && (

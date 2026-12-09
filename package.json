@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "scenarios:md": "tsx scripts/scenarios-to-md.ts > docs/review/sample-scenarios.md",
+    "scenarios:md": "tsx scripts/scenarios-to-md.ts > docs/review/scenarios.md",
     "prebuild": "tsx scripts/gen-sw.ts"
   },
   "dependencies": {
