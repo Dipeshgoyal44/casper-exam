@@ -8,6 +8,7 @@ import { SessionShell } from "@/components/session-shell";
 import { Button, ButtonLink, Card, Eyebrow, Page, Spinner, TopBar, cx } from "@/components/ui";
 import {
   GROUP_BLURB,
+  GROUP_SKILLS,
   GROUP_LABEL,
   INTERVIEW_BY_ID,
   INTERVIEW_GROUPS,
@@ -15,6 +16,7 @@ import {
   INTERVIEW_TIMING,
   type InterviewQuestion,
 } from "@/content/interview";
+import { StoryCard } from "@/app/stories/stories-view";
 import { getInterviewNotes, saveInterviewNotes, type InterviewNotes } from "@/lib/db";
 import { speak, speechSupported, stopSpeaking } from "@/lib/speech";
 import { formatWhen } from "@/lib/dates";
@@ -219,6 +221,8 @@ function Question({
           </ul>
         </Card>
 
+        <StoriesThatFit q={q} />
+
         <section className="mt-6">
           <label htmlFor="draft" className="text-xl font-semibold">
             Your notes
@@ -302,5 +306,38 @@ function Run({ q, startAt, onClose, onDone }: { q: InterviewQuestion; startAt: n
         )}
       </div>
     </SessionShell>
+  );
+}
+
+function StoriesThatFit({ q }: { q: InterviewQuestion }) {
+  const { stories } = useApp();
+  const skills = GROUP_SKILLS[q.group];
+  const fit = stories.filter((s) => s.skills.some((a) => skills.includes(a)));
+  const list = (fit.length ? fit : stories).slice(0, 3);
+  return (
+    <section className="mt-6" data-testid="stories-that-fit">
+      <h2 className="text-xl font-semibold">Your stories that could fit</h2>
+      {list.length ? (
+        <>
+          <ul className="mt-3 space-y-2">
+            {list.map((s) => (
+              <li key={s.id}>
+                <StoryCard story={s} compact />
+              </li>
+            ))}
+          </ul>
+          <Link href="/stories" className="mt-1 inline-flex items-center gap-1 min-h-11 text-primary font-semibold">
+            All my stories <Icon name="arrowRight" size={18} />
+          </Link>
+        </>
+      ) : (
+        <Card className="mt-3 p-4">
+          <p className="text-ink-soft">A real example makes this answer. You haven’t added any stories yet.</p>
+          <Link href="/stories?new=1" className="mt-1 inline-flex items-center gap-1 min-h-11 text-primary font-semibold">
+            Add your first story <Icon name="arrowRight" size={18} />
+          </Link>
+        </Card>
+      )}
+    </section>
   );
 }

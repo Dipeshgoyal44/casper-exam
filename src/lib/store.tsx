@@ -13,9 +13,15 @@ type State = {
   stats: AspectStats;
   cards: Record<string, Card>;
   attempts: DB.Attempt[];
+  stories: DB.Story[];
+  flags: DB.PlanFlags;
+  /** Interview questions practised (id → when), for the plan and stickers. */
+  interviewPractised: Record<string, number>;
 };
 
 type Actions = {
+  saveStories(list: DB.Story[]): Promise<void>;
+  saveFlags(f: DB.PlanFlags): Promise<void>;
   saveProfile(p: DB.Profile): Promise<void>;
   saveSettings(s: DB.Settings): Promise<void>;
   /** Save an attempt; if it has ratings, update spaced repetition and aspect scores. */
@@ -39,14 +45,17 @@ export function applyTheme(theme: DB.Settings["theme"]) {
 export const themeBootScript = `(function(){try{var t=localStorage.getItem('${THEME_KEY}')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
 
 async function loadAll(): Promise<State> {
-  const [profile, settings, stats, cards, attempts] = await Promise.all([
+  const [profile, settings, stats, cards, attempts, stories, flags, interview] = await Promise.all([
     DB.getProfile(),
     DB.getSettings(),
     DB.getAspectStats(),
     DB.getCards(),
     DB.listAttempts(),
+    DB.getStories(),
+    DB.getFlags(),
+    DB.getInterviewNotes(),
   ]);
-  return { ready: true, profile, settings, stats, cards, attempts };
+  return { ready: true, profile, settings, stats, cards, attempts, stories, flags, interviewPractised: interview.practised };
 }
 
 const PUBLIC_PATHS = ["/welcome", "/about"];
@@ -59,6 +68,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     stats: {},
     cards: {},
     attempts: [],
+    stories: [],
+    flags: DB.DEFAULT_FLAGS,
+    interviewPractised: {},
   });
   const router = useRouter();
   const path = usePathname();
@@ -101,6 +113,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async saveProfile(p) {
         await DB.saveProfile(p);
         setState((s) => ({ ...s, profile: p }));
+      },
+      async saveStories(list) {
+        await DB.saveStories(list);
+        setState((s) => ({ ...s, stories: list }));
+      },
+      async saveFlags(f) {
+        await DB.saveFlags(f);
+        setState((s) => ({ ...s, flags: f }));
       },
       async saveSettings(st) {
         await DB.saveSettings(st);

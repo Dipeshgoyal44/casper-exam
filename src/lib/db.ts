@@ -139,6 +139,25 @@ export async function saveInterviewNotes(n: InterviewNotes) {
   await (await db()).put("kv", n, "interview");
 }
 
+/** A real experience she can draw on in answers: work, study, whānau, sport… */
+export type Story = { id: string; title: string; what: string; learned: string; skills: Aspect[]; createdAt: number; updatedAt: number };
+export async function getStories(): Promise<Story[]> {
+  return ((await (await db()).get("kv", "stories")) as Story[] | undefined) ?? [];
+}
+export async function saveStories(list: Story[]) {
+  await (await db()).put("kv", list, "stories");
+}
+
+/** Small ticks for the plan: official practice test, checklist items, stickers already celebrated. */
+export type PlanFlags = { officialDone: boolean; checklist: Record<string, boolean>; stickersSeen: string[] };
+export const DEFAULT_FLAGS: PlanFlags = { officialDone: false, checklist: {}, stickersSeen: [] };
+export async function getFlags(): Promise<PlanFlags> {
+  return { ...DEFAULT_FLAGS, ...((await (await db()).get("kv", "flags")) as Partial<PlanFlags> | undefined) };
+}
+export async function saveFlags(f: PlanFlags) {
+  await (await db()).put("kv", f, "flags");
+}
+
 /**
  * AI feedback settings. Kept apart from Settings so the API key is never put
  * in a backup file.
@@ -233,6 +252,8 @@ export type Backup = {
   cards: Card[];
   /** Added later, so older backups may not have it. */
   interview?: InterviewNotes;
+  stories?: Story[];
+  flags?: PlanFlags;
 };
 
 /** Videos are not included: they're large and stay on this device. */
@@ -248,6 +269,8 @@ export async function exportBackup(now = Date.now()): Promise<Backup> {
     attempts: (await d.getAll("attempts")).map((a) => ({ ...a, recordingIds: undefined })),
     cards: await d.getAll("cards"),
     interview: await getInterviewNotes(),
+    stories: await getStories(),
+    flags: await getFlags(),
   };
 }
 
@@ -277,5 +300,7 @@ export async function importBackup(b: Backup) {
   await tx.objectStore("kv").put({ ...DEFAULT_SETTINGS, ...b.settings }, "settings");
   await tx.objectStore("kv").put(b.aspectStats ?? {}, "aspectStats");
   if (b.interview) await tx.objectStore("kv").put(b.interview, "interview");
+  if (b.stories) await tx.objectStore("kv").put(b.stories, "stories");
+  if (b.flags) await tx.objectStore("kv").put(b.flags, "flags");
   await tx.done;
 }

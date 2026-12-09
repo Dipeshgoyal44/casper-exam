@@ -4,6 +4,8 @@
  * types of question, not questions from any real interview.
  */
 
+import type { Aspect } from "./types";
+
 export type InterviewGroup = "why" | "experience" | "self" | "team" | "profession";
 
 export const GROUP_LABEL: Record<InterviewGroup, string> = {
@@ -20,6 +22,15 @@ export const GROUP_BLURB: Record<InterviewGroup, string> = {
   self: "Strengths, weak spots, and how you handle pressure.",
   team: "Teams, conflict, and people who aren’t like you.",
   profession: "What the job is really like in Aotearoa, and where it’s going.",
+};
+
+/** Which of her stories are likely to fit each group of questions. */
+export const GROUP_SKILLS: Record<InterviewGroup, Aspect[]> = {
+  why: ["motivation"],
+  experience: ["motivation", "empathy", "problem-solving", "communication"],
+  self: ["self-awareness", "resilience"],
+  team: ["collaboration", "communication", "empathy", "fairness"],
+  profession: ["ethics", "fairness", "empathy"],
 };
 
 export type InterviewQuestion = {

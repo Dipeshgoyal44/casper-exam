@@ -7,7 +7,7 @@ test("onboarding leads to a home screen with countdown and streak", async ({ pag
   await onboard(page);
   await expect(page.getByTestId("countdown")).toHaveText("94");
   await expect(page.getByTestId("streak")).toContainText("0");
-  await expect(page.getByText("Today’s 10 minutes")).toBeVisible();
+  await expect(page.getByText("Today with Pip")).toBeVisible();
 });
 
 test("typed session uses official timings, auto-submits, then review and redo-compare", async ({ page }) => {

@@ -15,8 +15,8 @@ A calm, friendly practice app for the **Casper** test and **MMI**, built for a f
 | 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | Done |
 | 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with optional breaks, drive & hike mode (offline, big buttons, read-aloud, two players, roles swap), offline service worker, delete-all-videos with storage readout | Done |
 | 3 · Extras | MMI stations (1, 3 or a full 8-station circuit) with timed follow-ups and changeovers, progress charts (sessions per week, each skill’s trend with a table view), 83 original scenarios | Done |
-
 | 4 · Depth & AI | Self-rating levels explained per skill, 24 annotated strong example answers, an interview question bank (25 “about you” questions with guidance, private notes and timed out-loud practice), Know the profession (8 sourced NZ explainers with a checked date), optional AI feedback on typed answers | Done |
+| 5 · Just for her | Pip’s path (a phased plan from today to the test date, one task a day: Find your feet → Build up → Test conditions with Saturday mocks → Final week, then MMI prep; reminds about Acuity’s official practice test), My stories (real experiences, shown on matching interview questions), 12 stickers in Pip’s sticker book, a test-day checklist for Casper and MMI day | Done |
 
 Content: 83 original scenarios across vet, study, work, friends & whānau and community settings (all in `docs/review/scenarios.md` for review), 9 lessons. Regenerate the review file with `npm run scenarios:md`.
 

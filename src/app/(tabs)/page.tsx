@@ -4,19 +4,21 @@ import Link from "next/link";
 import { InstallHint } from "@/components/install-hint";
 import { Pip } from "@/components/mascots";
 import { AspectIcon, Icon, Paw } from "@/components/icons";
-import { ButtonLink, Card, Chip, Eyebrow, Page, Spinner, cx } from "@/components/ui";
+import { Card, Eyebrow, Page, Spinner } from "@/components/ui";
 import { LESSON_BY_ASPECT } from "@/content/lessons";
 import { ALL_SCENARIOS } from "@/content/scenarios";
 import { ASPECT_LABEL } from "@/content/types";
-import { CASPER } from "@/config/casper";
 import { daysUntil, formatDate, greeting } from "@/lib/dates";
 import { focusAspect, pickNext, weakestAspect } from "@/lib/srs";
 import { useApp } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
-import { computeStreak } from "@/lib/streak";
+import { computeStreak, dayKey } from "@/lib/streak";
+import { buildPlan } from "@/lib/plan";
+import { NewSticker } from "@/components/stickers";
+import { TodayCard } from "@/components/today-card";
 
 export default function Home() {
-  const { ready, profile, stats, cards, attempts } = useApp();
+  const { ready, profile, stats, cards, attempts, stories, flags, interviewPractised } = useApp();
   const now = useNow();
 
   if (!ready || !profile) return <Spinner />;
@@ -27,7 +29,18 @@ export default function Home() {
   const weakest = weakestAspect(stats);
   const next = pickNext(ALL_SCENARIOS, cards, stats, now);
   const days = profile.testDate ? daysUntil(profile.testDate, now) : null;
-  const doneToday = streak.practisedToday;
+  const today = dayKey(now);
+  const doneToday =
+    streak.practisedToday ||
+    stories.some((x) => dayKey(x.createdAt) === today) ||
+    Object.values(interviewPractised).some((t) => dayKey(t) === today);
+  const plan = buildPlan({
+    now,
+    testDate: profile.testDate,
+    startedAt: profile.createdAt,
+    storyCount: stories.length,
+    officialDone: flags.officialDone,
+  });
 
   return (
     <Page className="pt-[max(1.5rem,env(safe-area-inset-top))]">
@@ -73,39 +86,9 @@ export default function Home() {
         </Card>
       </div>
 
-      <Card className="mt-4 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-semibold">Today’s 10 minutes</h2>
-          {doneToday ? <Chip tone="green"><Icon name="check" size={16} /> Done</Chip> : <Chip>3 steps</Chip>}
-        </div>
-        <ol className="mt-4 space-y-2.5">
-          {[
-            { label: `Tip: ${ASPECT_LABEL[focus]}`, sub: "1 min" },
-            { label: next ? next.title : "A typed scenario", sub: `${CASPER.typed.secondsPerScenario / 60} min` },
-            { label: "Rate and reflect", sub: "3 min" },
-          ].map((s, i) => (
-            <li key={i} className="flex gap-3 items-center">
-              <span
-                className={cx(
-                  "size-7 shrink-0 rounded-full grid place-items-center text-sm font-bold",
-                  doneToday ? "bg-primary text-primary-ink" : "border-2 border-primary text-primary",
-                )}
-              >
-                {doneToday ? <Icon name="check" size={16} strokeWidth={2.5} /> : i + 1}
-              </span>
-              <span className="flex-1 flex items-baseline justify-between gap-3">
-                <span className="font-medium">{s.label}</span>
-                <span className="text-sm text-ink-soft tabular-nums shrink-0">{s.sub}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        {next && (
-          <ButtonLink href={`/session/${next.id}?today=1`} size="lg" className="mt-5" iconRight="arrowRight">
-            {doneToday ? "Do another" : "Start"}
-          </ButtonLink>
-        )}
-      </Card>
+      <NewSticker />
+
+      <TodayCard plan={plan} next={next ?? null} doneToday={doneToday} />
 
       <Link href={weakest ? `/learn/${weakest}` : "/learn"} className="block mt-4">
         <Card className="p-5 flex items-center gap-4 hover:border-ink-faint transition-colors">

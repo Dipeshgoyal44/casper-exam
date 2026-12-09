@@ -46,6 +46,20 @@ export default function Learn() {
             <p className="text-sm text-ink-soft leading-snug mt-0.5">NZ vet issues, with sources</p>
           </Card>
         </Link>
+        <Link href="/stories">
+          <Card className="p-4 h-full hover:border-ink-faint transition-colors">
+            <Icon name="library" className="text-accent" />
+            <p className="mt-3 font-semibold leading-tight">My stories</p>
+            <p className="text-sm text-ink-soft leading-snug mt-0.5">Real examples for your answers</p>
+          </Card>
+        </Link>
+        <Link href="/checklist">
+          <Card className="p-4 h-full hover:border-ink-faint transition-colors">
+            <Icon name="check" className="text-accent" />
+            <p className="mt-3 font-semibold leading-tight">Test-day checklist</p>
+            <p className="text-sm text-ink-soft leading-snug mt-0.5">So the day itself is calm</p>
+          </Card>
+        </Link>
         <Link href="/interview">
           <Card className="p-4 h-full hover:border-ink-faint transition-colors">
             <Icon name="communication" className="text-primary" />
