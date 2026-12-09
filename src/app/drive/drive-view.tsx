@@ -1,5 +1,6 @@
 "use client";
 
+import { DigDeeper } from "@/components/dig-deeper";
 import { useWakeLock } from "@/lib/use-wake-lock";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -437,6 +438,7 @@ function Feedback({
             </div>
           </section>
         )}
+        <DigDeeper />
 
         <section className="mt-8 space-y-4">
           {scenario.aspects.map((a) => (

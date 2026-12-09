@@ -23,7 +23,8 @@ test("MMI: reading time, 8-minute station, follow-ups appear over time, then rev
 
   // The rest appear on their own before time runs out.
   await page.clock.runFor(470_000);
-  await expect(page.getByText("That’s every follow-up.")).toBeVisible();
+  await expect(page.getByText("That’s every written follow-up.")).toBeVisible();
+  await expect(page.getByTestId("dig-deeper")).toBeVisible();
   await expect(page.getByTestId("timer")).toContainText(/0:0\d/);
   await page.clock.runFor(15_000);
   await expect(page.getByRole("heading", { name: "Station done!" })).toBeVisible();

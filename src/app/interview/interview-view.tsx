@@ -17,6 +17,7 @@ import {
   type InterviewQuestion,
 } from "@/content/interview";
 import { StoryCard } from "@/app/stories/stories-view";
+import { DigDeeper } from "@/components/dig-deeper";
 import { getInterviewNotes, saveInterviewNotes, type InterviewNotes } from "@/lib/db";
 import { speak, speechSupported, stopSpeaking } from "@/lib/speech";
 import { formatWhen } from "@/lib/dates";
@@ -187,6 +188,7 @@ function Question({
               ))}
             </ul>
             <p className="mt-3 text-sm text-ink-soft">Try answering one out loud now. Then jot anything worth keeping in your notes.</p>
+            <DigDeeper />
           </Card>
         )}
 

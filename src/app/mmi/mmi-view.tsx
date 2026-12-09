@@ -13,6 +13,7 @@ import { ALL_SCENARIOS, getScenario } from "@/content/scenarios";
 import type { Scenario } from "@/content/types";
 import { uid, type Attempt } from "@/lib/db";
 import { followUpsDue, pickCircuit } from "@/lib/mmi";
+import { DigDeeper } from "@/components/dig-deeper";
 import { useApp } from "@/lib/store";
 import { buildPhases, formatClock, type Phase } from "@/lib/timer";
 import { useTimer } from "@/lib/use-timer";
@@ -261,7 +262,10 @@ function Station({
                     Next follow-up ({scenario.followUps.length - shown} left)
                   </Button>
                 ) : (
-                  <p className="mt-3 text-sm text-ink-soft">That’s every follow-up. Keep going, or wrap up with a clear summary.</p>
+                  <>
+                    <p className="mt-3 text-sm text-ink-soft">That’s every written follow-up. Keep going with these, or let them wrap up.</p>
+                    <DigDeeper className="mt-3" />
+                  </>
                 )}
               </section>
             )}

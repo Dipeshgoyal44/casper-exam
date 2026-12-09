@@ -111,6 +111,7 @@ test("interview bank: notes save, timed out-loud practice, then follow-ups", asy
   await expect(page.getByText("Say it out loud")).toBeVisible();
   await page.getByRole("button", { name: "I’m done" }).click();
   await expect(page.getByTestId("interview-after")).toBeVisible();
+  await expect(page.getByTestId("interview-after").getByTestId("dig-deeper")).toContainText("What if that didn’t work?");
   await expect(page.getByLabel("Your notes")).toHaveValue("Lambing on my uncle’s farm");
 
   await page.goto("/interview");
