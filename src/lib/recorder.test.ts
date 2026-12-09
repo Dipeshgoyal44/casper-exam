@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, pickMimeType } from "./recorder";
+import { AnswerRecorder, formatBytes, pickMimeType } from "./recorder";
 
 describe("pickMimeType", () => {
   it("prefers MP4 when supported (iPhone Safari, newer Chrome)", () => {
@@ -25,5 +25,43 @@ describe("formatBytes", () => {
   it("formats sizes", () => {
     expect(formatBytes(500)).toBe("1 KB");
     expect(formatBytes(7.5 * 1024 * 1024)).toBe("7.5 MB");
+  });
+});
+
+describe("AnswerRecorder", () => {
+  class FakeRec {
+    static isTypeSupported = () => true;
+    state: "inactive" | "recording" = "inactive";
+    mimeType = "video/mp4";
+    ondataavailable: ((e: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    static mode: "normal" | "silent" | "dies" = "normal";
+    start() {
+      this.state = "recording";
+      if (FakeRec.mode === "dies") this.state = "inactive";
+    }
+    stop() {
+      this.ondataavailable?.({ data: new Blob(["abc"]) });
+      this.state = "inactive";
+      if (FakeRec.mode === "normal") this.onstop?.();
+    }
+  }
+  const make = () => new AnswerRecorder({} as MediaStream, FakeRec as unknown as typeof MediaRecorder);
+
+  it("returns the recording when the browser reports it stopped", async () => {
+    FakeRec.mode = "normal";
+    expect((await make().stop()).size).toBe(3);
+  });
+
+  it("doesn’t hang when the browser never reports stopping (seen on iPhone)", async () => {
+    FakeRec.mode = "silent";
+    AnswerRecorder.STOP_TIMEOUT_MS = 50;
+    expect((await make().stop()).size).toBe(3);
+  });
+
+  it("doesn’t hang when the recorder died before stop", async () => {
+    FakeRec.mode = "dies";
+    expect((await make().stop()).size).toBe(0);
   });
 });

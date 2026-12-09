@@ -53,8 +53,12 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
     const recordingIds: string[] = [];
     for (const v of data.videos ?? []) {
       const rid = uid();
-      await saveRecording({ id: rid, attemptId: id, question: v.question, blob: v.blob, mimeType: v.mimeType, createdAt: Date.now() });
-      recordingIds.push(rid);
+      try {
+        await saveRecording({ id: rid, attemptId: id, question: v.question, blob: v.blob, mimeType: v.mimeType, createdAt: Date.now() });
+        recordingIds.push(rid);
+      } catch {
+        // Storage full or blocked: keep the attempt, without this video.
+      }
     }
     stopStream(stream);
     await saveAttempt({
