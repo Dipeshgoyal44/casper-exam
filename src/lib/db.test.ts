@@ -4,6 +4,8 @@ import {
   attemptsFor,
   exportBackup,
   getCards,
+  getInterviewNotes,
+  saveInterviewNotes,
   getProfile,
   getSettings,
   importBackup,
@@ -53,6 +55,7 @@ describe("backup", () => {
     await saveProfile({ name: "Sam", testDate: null, daysPerWeek: 4, createdAt: 1 });
     await saveAttempt({ id: "a", scenarioId: "s1", mode: "video", createdAt: 1, recordingIds: ["r1"], ratings: { empathy: 3 } });
     await saveCard(newCard("s1", 5));
+    await saveInterviewNotes({ drafts: { "why-vet": "Calving at Nana’s farm" }, practised: { "why-vet": 7 } });
     const text = JSON.stringify(await exportBackup(10));
     expect(text).not.toContain("r1");
 
@@ -61,6 +64,7 @@ describe("backup", () => {
     expect((await getProfile())!.daysPerWeek).toBe(4);
     expect((await listAttempts())[0].ratings).toEqual({ empathy: 3 });
     expect(Object.keys(await getCards())).toEqual(["s1"]);
+    expect((await getInterviewNotes()).drafts["why-vet"]).toContain("Calving");
   });
 
   it("rejects files that aren't backups", () => {

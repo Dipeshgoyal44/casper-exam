@@ -112,6 +112,16 @@ export async function saveAspectStats(s: AspectStats) {
   await (await db()).put("kv", s, "aspectStats");
 }
 
+/** Interview bank: private notes and when each question was last practised. */
+export type InterviewNotes = { drafts: Record<string, string>; practised: Record<string, number> };
+export async function getInterviewNotes(): Promise<InterviewNotes> {
+  const v = (await (await db()).get("kv", "interview")) as Partial<InterviewNotes> | undefined;
+  return { drafts: v?.drafts ?? {}, practised: v?.practised ?? {} };
+}
+export async function saveInterviewNotes(n: InterviewNotes) {
+  await (await db()).put("kv", n, "interview");
+}
+
 // ---- attempts & cards ----
 export async function saveAttempt(a: Attempt) {
   await (await db()).put("attempts", a);
@@ -173,6 +183,8 @@ export type Backup = {
   aspectStats: AspectStats;
   attempts: Attempt[];
   cards: Card[];
+  /** Added later, so older backups may not have it. */
+  interview?: InterviewNotes;
 };
 
 /** Videos are not included: they're large and stay on this device. */
@@ -187,6 +199,7 @@ export async function exportBackup(now = Date.now()): Promise<Backup> {
     aspectStats: await getAspectStats(),
     attempts: (await d.getAll("attempts")).map((a) => ({ ...a, recordingIds: undefined })),
     cards: await d.getAll("cards"),
+    interview: await getInterviewNotes(),
   };
 }
 
@@ -215,5 +228,6 @@ export async function importBackup(b: Backup) {
   if (b.profile) await tx.objectStore("kv").put(b.profile, "profile");
   await tx.objectStore("kv").put({ ...DEFAULT_SETTINGS, ...b.settings }, "settings");
   await tx.objectStore("kv").put(b.aspectStats ?? {}, "aspectStats");
+  if (b.interview) await tx.objectStore("kv").put(b.interview, "interview");
   await tx.done;
 }

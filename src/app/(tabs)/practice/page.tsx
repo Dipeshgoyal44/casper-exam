@@ -18,6 +18,7 @@ const MODES: ModeDef[] = [
   { title: "Video response", sub: `${CASPER.video.secondsPerQuestion}s per question, recorded`, icon: "play", href: (id) => `/session/${id}?mode=video` },
   { title: "Full mock", sub: `${CASPER.video.scenarios + CASPER.typed.scenarios} scenarios with breaks`, icon: "clock", href: () => "/mock" },
   { title: "Drive & hike", sub: "Offline, read aloud, two players", icon: "drive", href: () => "/drive" },
+  { title: "Interview questions", sub: "About you: why vet, your experience", icon: "collaboration", href: () => "/interview" },
   { title: "MMI stations", sub: `${MMI.stations} × ${MMI.secondsPerStation / 60} min with follow-ups`, icon: "communication", href: () => "/mmi" },
 ];
 

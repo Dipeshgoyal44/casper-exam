@@ -38,6 +38,23 @@ export default function Learn() {
         </Link>
       </Card>
 
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Link href="/profession">
+          <Card className="p-4 h-full hover:border-ink-faint transition-colors">
+            <Icon name="library" className="text-primary" />
+            <p className="mt-3 font-semibold leading-tight">Know the profession</p>
+            <p className="text-sm text-ink-soft leading-snug mt-0.5">NZ vet issues, with sources</p>
+          </Card>
+        </Link>
+        <Link href="/interview">
+          <Card className="p-4 h-full hover:border-ink-faint transition-colors">
+            <Icon name="communication" className="text-primary" />
+            <p className="mt-3 font-semibold leading-tight">Interview questions</p>
+            <p className="text-sm text-ink-soft leading-snug mt-0.5">Why vet, your experience, and more</p>
+          </Card>
+        </Link>
+      </div>
+
       <h2 className="mt-8 mb-3 text-2xl font-semibold">The skills</h2>
       <ul className="space-y-3">
         {LESSONS.map((l) => {
