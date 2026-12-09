@@ -1,22 +1,34 @@
 import type { Metadata, Viewport } from "next";
+import { AppProvider, themeBootScript } from "@/lib/store";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Paws and Think",
-  description: "Friendly, offline-friendly Casper and MMI practice for future vets.",
+  title: { default: "Paws and Think", template: "%s · Paws and Think" },
+  description: "Calm, friendly Casper and MMI practice for future vets. Works offline.",
+  applicationName: "Paws and Think",
+  appleWebApp: { capable: true, title: "Paws & Think", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f3e8" },
-    { media: "(prefers-color-scheme: dark)", color: "#141b15" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f2ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#111712" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-NZ">
-      <body className="min-h-dvh antialiased">{children}</body>
+    <html lang="en-NZ" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
+      <body className="min-h-dvh antialiased">
+        <AppProvider>{children}</AppProvider>
+      </body>
     </html>
   );
 }

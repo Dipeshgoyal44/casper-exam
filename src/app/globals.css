@@ -1,106 +1,61 @@
 @import "tailwindcss";
-@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/figtree";
 @import "@fontsource-variable/fraunces";
-@import "@fontsource/baloo-2/600.css";
-@import "@fontsource/baloo-2/800.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Theme tokens. Two candidate directions while we choose:
- *   [data-dir="bush"]   — "Bush walk": calm storybook greens, honey and clay.
- *   [data-dir="paddock"] — "Sunny paddock": bright mint, sunshine and coral.
- * All text/background pairs meet WCAG AA (4.5:1) or better.
+ * Paws and Think — "Bush walk".
+ * Calm fern greens on warm paper, one honey accent used sparingly.
+ * Text pairs meet WCAG AA (body text ≥ 4.5:1; large text ≥ 3:1).
  */
-:root,
-[data-dir="bush"] {
-  --bg: #f7f3e8;
-  --surface: #fffdf7;
-  --surface-2: #e8efdf;
-  --ink: #1f2a1e;
-  --ink-soft: #4a5a47;
-  --primary: #2f6b3f;
+:root {
+  --bg: #f5f2ea;
+  --surface: #fffdf8;
+  --surface-2: #ebeee3;
+  --ink: #18211b;
+  --ink-soft: #545f56;
+  --ink-faint: #626b60;
+  --primary: #24583a;
+  --primary-hover: #1c4730;
   --primary-ink: #ffffff;
-  --accent: #c8752e;
-  --accent-soft: #f6dfc4;
-  --accent-ink: #5a2f0a;
-  --ring: #2f6b3f;
-  --border: #d9d3c1;
-  --font-display: "Fraunces Variable", Georgia, serif;
-  --font-body: "Nunito Variable", system-ui, sans-serif;
-  --radius-card: 1.5rem;
-  --m-body: #8a5a3b;
-  --m-belly: #c79a72;
-  --m-fleck: #6b4228;
-  --m-beak: #e3a857;
-  --m-leaf: #4f8a3c;
-  --m-ink: #2a1a10;
-  --m-cheek: #e8907a;
-  --m-ear: #5b3a26;
+  --primary-tint: #dfe9dc;
+  --accent: #a85f19;
+  --accent-tint: #f6e6cf;
+  --accent-ink: #5b3209;
+  --danger: #a3362a;
+  --line: #e2ddd0;
+  --ring: #24583a;
+  --shadow: 0 1px 2px rgba(24, 33, 27, 0.04), 0 8px 24px -12px rgba(24, 33, 27, 0.18);
+  --m-body: #7d5236;
+  --m-belly: #a97a55;
+  --m-beak: #d9a25a;
+  --m-leaf: #3f7a4f;
+  --m-ink: #1f140c;
+  --m-cheek: #e39a86;
+  color-scheme: light;
 }
 
-.dark[data-dir="bush"],
-[data-dir="bush"] .dark,
 .dark {
-  --bg: #141b15;
-  --surface: #1d2620;
-  --surface-2: #26332a;
-  --ink: #eef2e6;
-  --ink-soft: #b9c6b4;
-  --primary: #8fd19e;
-  --primary-ink: #10251a;
-  --accent: #f0a35a;
-  --accent-soft: #3d2c1c;
+  --bg: #111712;
+  --surface: #192119;
+  --surface-2: #212b22;
+  --ink: #ecf0e6;
+  --ink-soft: #b5c0b2;
+  --ink-faint: #97a394;
+  --primary: #93d1a3;
+  --primary-hover: #a9dcb6;
+  --primary-ink: #0e2416;
+  --primary-tint: #22382a;
+  --accent: #f0ae66;
+  --accent-tint: #35281a;
   --accent-ink: #ffd9b0;
-  --ring: #8fd19e;
-  --border: #334036;
-  --m-belly: #b28562;
-}
-
-[data-dir="paddock"] {
-  --bg: #fffaf0;
-  --surface: #ffffff;
-  --surface-2: #dcf5e6;
-  --ink: #1c2433;
-  --ink-soft: #4b5568;
-  --primary: #16794a;
-  --primary-ink: #ffffff;
-  --accent: #f2b632;
-  --accent-soft: #fff0c7;
-  --accent-ink: #5c3d00;
-  --coral: #e8604c;
-  --edge: #1c2433;
-  --ring: #16794a;
-  --border: #e6e0d2;
-  --font-display: "Baloo 2", "Nunito Variable", system-ui, sans-serif;
-  --font-body: "Nunito Variable", system-ui, sans-serif;
-  --radius-card: 1.75rem;
-  --m-body: #f4e6d0;
-  --m-belly: #fffaf2;
-  --m-ear: #3a3330;
-  --m-ink: #1c1614;
-  --m-cheek: #f08080;
-  --m-leaf: #16794a;
-  --m-beak: #e3a857;
-  --m-fleck: #3a3330;
-}
-
-[data-dir="paddock"].dark,
-[data-dir="paddock"] .dark {
-  --bg: #121826;
-  --surface: #1b2335;
-  --surface-2: #1d3a30;
-  --ink: #f2f4f8;
-  --ink-soft: #c0c7d4;
-  --primary: #5fd49a;
-  --primary-ink: #0b2418;
-  --accent: #ffcf5c;
-  --accent-soft: #3b3120;
-  --accent-ink: #ffe6a8;
-  --coral: #ff8b78;
-  --edge: #46557a;
-  --ring: #5fd49a;
-  --border: #2c364b;
+  --danger: #ff9a8a;
+  --line: #2b362c;
+  --ring: #93d1a3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+  --m-belly: #a27756;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -109,46 +64,72 @@
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-ink: var(--primary-ink);
+  --color-primary-tint: var(--primary-tint);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-accent-tint: var(--accent-tint);
   --color-accent-ink: var(--accent-ink);
-  --color-coral: var(--coral);
-  --color-line: var(--border);
-  --font-display: var(--font-display);
-  --font-body: var(--font-body);
-  --radius-card: var(--radius-card);
+  --color-danger: var(--danger);
+  --color-line: var(--line);
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Figtree Variable", system-ui, -apple-system, sans-serif;
+  --shadow-soft: var(--shadow);
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   font-size: 1.0625rem;
   line-height: 1.55;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
 }
 
 :focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+::selection {
+  background: var(--primary-tint);
 }
 
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-4px) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(-1.5deg); }
+}
+@keyframes rise {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes pop {
-  0% { transform: scale(0.6); opacity: 0; }
-  70% { transform: scale(1.08); opacity: 1; }
+  0% { transform: scale(0.7); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
   100% { transform: scale(1); }
 }
-.anim-bob { animation: bob 3.2s ease-in-out infinite; }
-.anim-pop { animation: pop 0.45s ease-out both; }
+@keyframes leaf-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 20px), 70vh, 0) rotate(var(--spin, 240deg)); opacity: 0; }
+}
+.anim-bob { animation: bob 3.6s ease-in-out infinite; }
+.anim-rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-pop { animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.leaf { animation: leaf-fall 2.4s cubic-bezier(0.3, 0.4, 0.5, 1) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -157,4 +138,5 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .motion-hide { display: none !important; }
 }

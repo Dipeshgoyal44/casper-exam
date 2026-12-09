@@ -1,0 +1,186 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { Icon } from "@/components/icons";
+import { Button, Card, Eyebrow, Page, Spinner, cx } from "@/components/ui";
+import { LAST_CHECKED } from "@/config/casper";
+import { exportBackup, importBackup, parseBackup, type Settings } from "@/lib/db";
+import { useApp } from "@/lib/store";
+
+export default function SettingsPage() {
+  const app = useApp();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!app.ready || !app.profile) return <Spinner />;
+  const { profile, settings } = app;
+
+  const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => app.saveSettings({ ...settings, [k]: v });
+
+  const doExport = async () => {
+    const data = await exportBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `paws-and-think-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMsg({ ok: true, text: "Backup downloaded. Videos stay on this device and aren’t included." });
+  };
+
+  const doImport = async (f: File) => {
+    try {
+      const b = parseBackup(await f.text());
+      if (!confirm("Replace your practice history on this device with this backup?")) return;
+      await importBackup(b);
+      await app.reload();
+      setMsg({ ok: true, text: `Restored ${b.attempts.length} attempts.` });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn’t read that file." });
+    }
+  };
+
+  return (
+    <Page className="pt-[max(1.5rem,env(safe-area-inset-top))]">
+      <h1 className="pt-4 text-4xl font-semibold">Settings</h1>
+
+      <section id="profile" className="mt-6">
+        <Eyebrow>You</Eyebrow>
+        <Card className="mt-2 divide-y divide-line">
+          <Row label="Name">
+            <input
+              defaultValue={profile.name}
+              onBlur={(e) => e.target.value.trim() && app.saveProfile({ ...profile, name: e.target.value.trim() })}
+              className="w-40 text-right bg-transparent outline-none focus:text-primary"
+              aria-label="Name"
+              maxLength={40}
+            />
+          </Row>
+          <Row label="Casper date">
+            <input
+              type="date"
+              value={profile.testDate ?? ""}
+              onChange={(e) => app.saveProfile({ ...profile, testDate: e.target.value || null })}
+              className="bg-transparent text-right outline-none"
+              aria-label="Casper test date"
+            />
+          </Row>
+          <Row label="Days per week">
+            <select
+              value={profile.daysPerWeek}
+              onChange={(e) => app.saveProfile({ ...profile, daysPerWeek: Number(e.target.value) })}
+              className="bg-transparent text-right outline-none"
+              aria-label="Days per week"
+            >
+              {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </Card>
+      </section>
+
+      <section className="mt-8">
+        <Eyebrow>Look</Eyebrow>
+        <div className="mt-2 grid grid-cols-3 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Theme">
+          {(["system", "light", "dark"] as const).map((t) => (
+            <button
+              key={t}
+              role="radio"
+              aria-checked={settings.theme === t}
+              onClick={() => setSetting("theme", t)}
+              className={cx(
+                "h-11 rounded-full font-semibold capitalize inline-flex items-center justify-center gap-1.5",
+                settings.theme === t ? "bg-surface shadow-soft" : "text-ink-soft",
+              )}
+            >
+              {t !== "system" && <Icon name={t === "light" ? "sun" : "moon"} size={18} />}
+              {t === "system" ? "Auto" : t}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <Eyebrow>Practice</Eyebrow>
+        <Card className="mt-2 divide-y divide-line">
+          <Row label="Thinking time" hint="Official: 30 seconds (optional in the test)">
+            <select
+              value={settings.reflectionSeconds}
+              onChange={(e) => setSetting("reflectionSeconds", Number(e.target.value))}
+              className="bg-transparent text-right outline-none"
+              aria-label="Thinking time"
+            >
+              {[0, 10, 20, 30].map((s) => (
+                <option key={s} value={s}>
+                  {s}s
+                </option>
+              ))}
+            </select>
+          </Row>
+        </Card>
+      </section>
+
+      <section className="mt-8">
+        <Eyebrow>Your data</Eyebrow>
+        <Card className="mt-2 p-5">
+          <p className="text-ink-soft">
+            Everything stays on this device. No account, no cloud. Export a backup now and then, especially before switching phones.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Button variant="secondary" icon="download" onClick={doExport}>
+              Export
+            </Button>
+            <Button variant="secondary" icon="upload" onClick={() => fileRef.current?.click()}>
+              Import
+            </Button>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) doImport(f);
+              e.target.value = "";
+            }}
+          />
+          {msg && (
+            <p role="status" className={cx("mt-3 text-sm", msg.ok ? "text-primary" : "text-danger")}>
+              {msg.text}
+            </p>
+          )}
+        </Card>
+      </section>
+
+      <section className="mt-8">
+        <Link href="/about">
+          <Card className="p-5 flex items-center gap-3 hover:border-ink-faint transition-colors">
+            <Icon name="info" className="text-primary" />
+            <span className="flex-1">
+              <span className="block font-semibold">Sources and test facts</span>
+              <span className="block text-sm text-ink-soft">Last checked {LAST_CHECKED}</span>
+            </span>
+            <Icon name="arrowRight" className="text-ink-faint" />
+          </Card>
+        </Link>
+      </section>
+    </Page>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-5 min-h-14 py-2">
+      <span>
+        <span className="block">{label}</span>
+        {hint && <span className="block text-sm text-ink-soft">{hint}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
