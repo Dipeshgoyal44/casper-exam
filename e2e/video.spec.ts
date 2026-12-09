@@ -101,6 +101,9 @@ test("a recorder that never produces video (seen on iPhone) doesn't hang, and th
   await expect(issue).toContainText("Question 1: the phone never finished the recording");
   await expect(issue).toContainText("Question 2:");
   await expect(page.getByText("This video didn’t save.").first()).toBeVisible();
+  await issue.getByText("Technical details").click();
+  await expect(page.getByTestId("video-log")).toContainText("step: record q1");
+  await expect(page.getByTestId("video-log")).toContainText("q1 0 bytes");
 });
 
 test("recorded answers are listed on Your videos, playable and linked from Settings and Progress", async ({ page }) => {

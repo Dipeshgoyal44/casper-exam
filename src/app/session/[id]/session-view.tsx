@@ -46,12 +46,12 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
     if (step !== "run" || confirm("Leave this scenario? Your answers won’t be saved.")) router.back();
   };
 
-  const save = async (data: { answers?: [string, string]; videos?: VideoAnswer[] }) => {
+  const save = async (data: { answers?: [string, string]; videos?: VideoAnswer[]; log?: string[] }) => {
     if (savedId.current) return;
     const id = uid();
     savedId.current = id;
     setStep("saving");
-    const { recordingIds, issue: videoIssue } = await saveVideos(id, data.videos ?? []);
+    const { recordingIds, issue: videoIssue, log: videoLog } = await saveVideos(id, data.videos ?? [], data.log);
     stopStream(stream);
     await saveAttempt({
       id,
@@ -61,6 +61,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
       answers: data.answers,
       recordingIds: mode === "video" ? recordingIds : undefined,
       videoIssue,
+      videoLog,
       redoOf,
     });
     setSavedAttempt(id);
@@ -79,7 +80,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
     return mode === "typed" ? (
       <TypedRunner {...common} onDone={(answers) => save({ answers })} />
     ) : (
-      <VideoRunner {...common} stream={stream} onDone={(videos) => save({ videos })} />
+      <VideoRunner {...common} stream={stream} onDone={(videos, log) => save({ videos, log })} />
     );
   }
 

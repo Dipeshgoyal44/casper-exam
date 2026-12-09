@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Scenario } from "@/content/types";
 import { AnswerRecorder } from "@/lib/recorder";
+import { wakeLockStatus } from "@/lib/use-wake-lock";
 import { buildPhases } from "@/lib/timer";
 import { useTimer } from "@/lib/use-timer";
 import { Icon } from "./icons";
@@ -123,11 +124,43 @@ export function VideoRunner({
   stream,
   onDone,
   ...p
-}: Common & { stream: MediaStream | null; onDone: (answers: VideoAnswer[]) => void }) {
+}: Common & { stream: MediaStream | null; onDone: (answers: VideoAnswer[], log: string[]) => void }) {
   const phases = useMemo(() => buildPhases("video", { reflectionSeconds: p.reflectionSeconds }), [p.reflectionSeconds]);
   const recorder = useRef<{ q: number; rec: AnswerRecorder } | null>(null);
   const results = useRef<Promise<VideoAnswer>[]>([]);
   const finished = useRef(false);
+  // A step-by-step log, saved with the answer, so a failed video can be diagnosed from the review.
+  const logLines = useRef<string[]>([]);
+  const t0 = useRef(0);
+  const log = (line: string) => {
+    if (!t0.current) t0.current = Date.now();
+    logLines.current.push(`${((Date.now() - t0.current) / 1000).toFixed(1)}s ${line}`);
+  };
+  const camState = () => {
+    const v = stream?.getVideoTracks()[0];
+    return v ? `camera ${v.readyState}${v.muted ? ", muted" : ""}` : "no camera";
+  };
+  useEffect(() => {
+    if (!stream) return;
+    const onVis = () => log(`screen ${document.visibilityState}`);
+    const onHide = () => log("app left the screen");
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", onHide);
+    const v = stream.getVideoTracks()[0];
+    const onMute = () => log("camera paused by the phone");
+    const onUnmute = () => log("camera resumed");
+    const onEnded = () => log("camera switched off");
+    v?.addEventListener("mute", onMute);
+    v?.addEventListener("unmute", onUnmute);
+    v?.addEventListener("ended", onEnded);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", onHide);
+      v?.removeEventListener("mute", onMute);
+      v?.removeEventListener("unmute", onUnmute);
+      v?.removeEventListener("ended", onEnded);
+    };
+  }, [stream]);
 
   const stopCurrent = () => {
     const cur = recorder.current;
@@ -139,18 +172,22 @@ export function VideoRunner({
   };
 
   const timer = useTimer(phases, p.startAt, (phase, done) => {
+    if (stream) log(`${done ? "finished" : `step: ${phase?.kind}${phase?.question != null ? ` q${phase.question + 1}` : ""}`} (${camState()}, screen ${document.visibilityState}, keep-awake ${wakeLockStatus})`);
     stopCurrent();
     if (done) {
       if (finished.current) return;
       finished.current = true;
       navigator.vibrate?.(200);
-      Promise.all(results.current).then(onDone);
+      Promise.all(results.current).then((answers) => {
+        if (stream) log(`answers: ${answers.map((a) => `q${a.question + 1} ${a.blob.size} bytes`).join(", ") || "none"}`);
+        onDone(answers, stream ? logLines.current : []);
+      });
       return;
     }
     if (phase?.kind === "record" && stream) {
       const q = phase.question ?? 0;
       try {
-        recorder.current = { q, rec: new AnswerRecorder(stream) };
+        recorder.current = { q, rec: new AnswerRecorder(stream, MediaRecorder, (l) => log(`  q${q + 1} ${l}`)) };
       } catch (e) {
         recorder.current = null;
         const live = stream.getVideoTracks().some((t) => t.readyState === "live");

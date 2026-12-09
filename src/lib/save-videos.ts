@@ -5,7 +5,11 @@ import { saveRecording, uid } from "./db";
  * Saves each recorded answer on the device. Returns the saved ids, plus a
  * plain-words reason for any answer that didn't save, so the review can show it.
  */
-export async function saveVideos(attemptId: string, videos: VideoAnswer[]): Promise<{ recordingIds: string[]; issue?: string }> {
+export async function saveVideos(
+  attemptId: string,
+  videos: VideoAnswer[],
+  log: string[] = [],
+): Promise<{ recordingIds: string[]; issue?: string; log?: string[] }> {
   const recordingIds: string[] = [];
   const problems: string[] = [];
   for (const v of videos) {
@@ -24,5 +28,8 @@ export async function saveVideos(attemptId: string, videos: VideoAnswer[]): Prom
       );
     }
   }
-  return { recordingIds, issue: problems.length ? problems.join(" ") : undefined };
+  // The camera was on (there's a log) but nothing came back at all: say so rather than staying quiet.
+  if (log.length && !videos.length) problems.push("No video was recorded.");
+  if (!problems.length) return { recordingIds };
+  return { recordingIds, issue: problems.join(" "), log: log.length ? log : undefined };
 }

@@ -33,19 +33,7 @@ export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; quest
     );
   return (
     <section className="mt-6 space-y-4">
-      {attempt.videoIssue && (
-        <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
-          <p className="font-semibold">Some video didn’t save</p>
-          <p className="mt-1 text-sm">{attempt.videoIssue}</p>
-          <p className="mt-2 text-sm">
-            Your ratings still count. To help fix it, run the camera check and send a screenshot of this and the check’s report to
-            whoever set up the app.
-          </p>
-          <Link href="/camera-check" className="mt-1 inline-flex items-center gap-1 min-h-11 font-semibold underline underline-offset-4">
-            Run the camera check
-          </Link>
-        </Card>
-      )}
+      {attempt.videoIssue && <VideoIssue attempt={attempt} />}
       {questions.map((q, i) => (
         <Card key={i} className="p-5">
           <p className="font-semibold">
@@ -85,19 +73,7 @@ function VideoAnswers({ attempt, questions }: { attempt: Attempt; questions: [st
 
   return (
     <section className="mt-6 space-y-4">
-      {attempt.videoIssue && (
-        <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
-          <p className="font-semibold">Some video didn’t save</p>
-          <p className="mt-1 text-sm">{attempt.videoIssue}</p>
-          <p className="mt-2 text-sm">
-            Your ratings still count. To help fix it, run the camera check and send a screenshot of this and the check’s report to
-            whoever set up the app.
-          </p>
-          <Link href="/camera-check" className="mt-1 inline-flex items-center gap-1 min-h-11 font-semibold underline underline-offset-4">
-            Run the camera check
-          </Link>
-        </Card>
-      )}
+      {attempt.videoIssue && <VideoIssue attempt={attempt} />}
       {questions.map((q, i) => {
         const rec = recs?.find((r) => r.question === i);
         return (
@@ -149,4 +125,45 @@ function BlobVideo({ blob }: { blob: Blob }) {
   if (!url) return null;
   // Recordings are not mirrored on playback, so you see what a rater would see.
   return <video src={url} controls playsInline preload="metadata" className="mt-3 w-full rounded-2xl bg-black aspect-[4/3]" />;
+}
+
+function VideoIssue({ attempt }: { attempt: Attempt }) {
+  const [copied, setCopied] = useState(false);
+  const log = attempt.videoLog ?? [];
+  const report = [`Video problem: ${attempt.videoIssue}`, `Device: ${typeof navigator !== "undefined" ? navigator.userAgent : ""}`, ...log].join("\n");
+  return (
+    <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
+      <p className="font-semibold">Some video didn’t save</p>
+      <p className="mt-1 text-sm">{attempt.videoIssue}</p>
+      <p className="mt-2 text-sm">
+        Your ratings still count. To help fix it, tap “Copy details” and send them to whoever set up the app.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-x-4">
+        <button
+          className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(report);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy details"}
+        </button>
+        <Link href="/camera-check" className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">
+          Run the camera check
+        </Link>
+      </div>
+      {log.length > 0 && (
+        <details className="mt-1 text-xs">
+          <summary className="min-h-10 flex items-center font-semibold cursor-pointer">Technical details</summary>
+          <pre className="mt-1 whitespace-pre-wrap break-words font-mono leading-relaxed" data-testid="video-log">
+            {log.join("\n")}
+          </pre>
+        </details>
+      )}
+    </Card>
+  );
 }

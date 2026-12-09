@@ -54,11 +54,11 @@ export function MockView() {
     else setStage({ type: "done" });
   };
 
-  const record = (index: number, data: { answers?: [string, string]; videos?: VideoAnswer[] }, startAt: number) => {
+  const record = (index: number, data: { answers?: [string, string]; videos?: VideoAnswer[]; log?: string[] }, startAt: number) => {
     const item = list[index];
     void (async () => {
       const id = uid();
-      const { recordingIds, issue: videoIssue } = await saveVideos(id, data.videos ?? []);
+      const { recordingIds, issue: videoIssue, log: videoLog } = await saveVideos(id, data.videos ?? [], data.log);
       const a: Attempt = {
         id,
         scenarioId: item.scenario.id,
@@ -67,6 +67,7 @@ export function MockView() {
         answers: data.answers,
         recordingIds: item.kind === "video" ? recordingIds : undefined,
         videoIssue,
+        videoLog,
         mockId,
       };
       await app.saveAttempt(a);
@@ -86,7 +87,7 @@ export function MockView() {
       allowPause: false,
     };
     return item.kind === "video" ? (
-      <VideoRunner key={stage.index} {...common} stream={stream} onDone={(videos) => record(stage.index, { videos }, stage.startAt)} />
+      <VideoRunner key={stage.index} {...common} stream={stream} onDone={(videos, log) => record(stage.index, { videos, log }, stage.startAt)} />
     ) : (
       <TypedRunner key={stage.index} {...common} onDone={(answers) => record(stage.index, { answers }, stage.startAt)} />
     );

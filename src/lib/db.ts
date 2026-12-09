@@ -50,6 +50,8 @@ export type Attempt = {
   partnerNotes?: string;
   /** Why a video answer didn't save, if it didn't. Shown on the review. */
   videoIssue?: string;
+  /** Step-by-step log from a video session that had a problem, for diagnosis. */
+  videoLog?: string[];
   /** Optional AI feedback on typed answers. */
   aiFeedback?: AiFeedback;
 };
