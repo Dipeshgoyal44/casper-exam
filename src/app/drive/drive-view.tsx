@@ -10,7 +10,7 @@ import { Button, Card, Eyebrow, Spinner, cx } from "@/components/ui";
 import { ALL_SCENARIOS } from "@/content/scenarios";
 import { ASPECT_LABEL, type Aspect, type Scenario } from "@/content/types";
 import { uid } from "@/lib/db";
-import { promptForSpeech, speak, speechSupported, stopSpeaking } from "@/lib/speech";
+import { promptForSpeech, speak, speechSupported, stopSpeaking, testVoice } from "@/lib/speech";
 import { pickNext } from "@/lib/srs";
 import { useApp } from "@/lib/store";
 import { buildPhases, formatClock } from "@/lib/timer";
@@ -144,7 +144,6 @@ export function DriveView() {
       answererName={names[answerer]}
       feedbackerName={names[feedbacker]}
       counts={answerer === 0}
-      say={say}
       onClose={close}
       onNext={async (ratings, notes) => {
         stopSpeaking();
@@ -190,6 +189,7 @@ function Setup({
   const [b, setB] = useState(names[1]);
   const [readAloud, setReadAloud] = useState(aloud);
   const canSpeak = speechSupported();
+  const [voice, setVoice] = useState<"idle" | "testing" | "ok" | "failed">("idle");
 
   return (
     <SessionShell
@@ -247,6 +247,29 @@ function Setup({
               </span>
             </span>
           </label>
+          {canSpeak && (
+            <div className="rounded-2xl border border-line bg-surface p-4">
+              <Button
+                variant="secondary"
+                icon="volume"
+                className="w-full"
+                disabled={voice === "testing"}
+                onClick={async () => {
+                  setVoice("testing");
+                  setVoice((await testVoice()) ? "ok" : "failed");
+                }}
+              >
+                {voice === "testing" ? "Listening…" : "Test the voice"}
+              </Button>
+              <p className="mt-3 text-sm text-ink-soft" role="status" data-testid="voice-status">
+                {voice === "failed"
+                  ? "Your phone didn’t start speaking. Check the volume, then try again. If it still won’t, turn reading off and read the questions out yourself."
+                  : voice === "ok"
+                    ? "Can’t hear it? Turn the volume up. On iPhone, make sure the side switch isn’t on silent: it mutes this voice."
+                    : "Tap to check before you set off. On iPhone, silent mode mutes the voice."}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </SessionShell>
@@ -284,7 +307,6 @@ function Run({
       return;
     }
     if (phase?.kind === "answer" && phase.question !== undefined) {
-      stopSpeaking();
       say(`Question ${phase.question + 1}. ${scenario.questions[phase.question]}`);
     }
   });
@@ -307,8 +329,7 @@ function Run({
             aria-label="Repeat out loud"
             icon="volume"
             onClick={() => {
-              stopSpeaking();
-              say(q === null ? promptForSpeech(scenario.role, scenario.prompt) : scenario.questions[q]);
+              speak(q === null ? promptForSpeech(scenario.role, scenario.prompt) : scenario.questions[q]);
             }}
           />
           <Button size="xl" onClick={timer.skip} disabled={timer.done} iconRight="arrowRight">
@@ -355,7 +376,6 @@ function Feedback({
   answererName,
   feedbackerName,
   counts,
-  say,
   onClose,
   onNext,
 }: {
@@ -363,7 +383,6 @@ function Feedback({
   answererName: string;
   feedbackerName: string;
   counts: boolean;
-  say: (t: string) => Promise<void>;
   onClose: () => void;
   onNext: (ratings: Partial<Record<Aspect, number>> | null, notes: string) => Promise<void>;
 }) {
@@ -402,8 +421,7 @@ function Feedback({
                 <button
                   key={f}
                   onClick={() => {
-                    stopSpeaking();
-                    say(f);
+                    speak(f);
                   }}
                   className="w-full text-left rounded-2xl border border-line bg-surface p-4 flex gap-3 items-start hover:border-ink-faint"
                 >

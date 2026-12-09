@@ -84,3 +84,51 @@ test("drive & hike: two players, swap roles, only her rounds count", async ({ pa
   await page.goto("/progress");
   await expect(page.getByText("· Drive & hike")).toHaveCount(1);
 });
+
+test("drive & hike reads aloud: scenario, questions, follow-ups, and a voice test", async ({ page }) => {
+  // Stand-in for the phone's voice that records what it was asked to say.
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    (window as unknown as { __spoken: string[] }).__spoken = spoken;
+    class FakeUtterance extends EventTarget {
+      text: string; lang = ""; rate = 1; voice: unknown = null;
+      onstart: (() => void) | null = null; onend: (() => void) | null = null; onerror: ((e: unknown) => void) | null = null;
+      constructor(text: string) { super(); this.text = text; }
+    }
+    let speaking = false;
+    const synth = {
+      get speaking() { return speaking; }, pending: false, paused: false,
+      getVoices: () => [{ lang: "en-AU", localService: true, name: "Karen" }],
+      speak(u: FakeUtterance) {
+        spoken.push(u.text); speaking = true;
+        setTimeout(() => { u.onstart?.(); }, 10);
+        setTimeout(() => { speaking = false; u.onend?.(); }, 50);
+      },
+      cancel() { speaking = false; }, resume() {}, pause() {},
+      addEventListener() {},
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: synth });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: FakeUtterance });
+  });
+  const spoken = () => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.join(" | "));
+
+  await onboard(page, "Aroha");
+  await page.goto("/drive");
+  await page.getByRole("button", { name: "Test the voice" }).click();
+  await expect(page.getByTestId("voice-status")).toContainText("Can’t hear it?");
+  expect(await spoken()).toContain("Kia ora!");
+
+  await page.getByRole("button", { name: "Let’s go" }).click();
+  await page.getByRole("button", { name: "Read it out" }).click();
+  await expect.poll(spoken).toContain("Take a moment to think.");
+  await page.getByRole("button", { name: "Ready" }).click();
+  await expect.poll(spoken).toContain("Question 1.");
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect.poll(spoken).toContain("Question 2.");
+  await page.getByRole("button", { name: "Finished" }).click();
+  await expect(page.getByRole("heading", { name: /how did Aroha go\?/ })).toBeVisible({ timeout: 8000 });
+  const followUp = page.getByRole("button").filter({ hasText: /\?/ }).first();
+  const text = (await followUp.textContent())!.trim();
+  await followUp.click();
+  await expect.poll(spoken).toContain(text);
+});
