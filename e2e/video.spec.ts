@@ -102,3 +102,34 @@ test("a recorder that never produces video (seen on iPhone) doesn't hang, and th
   await expect(issue).toContainText("Question 2:");
   await expect(page.getByText("This video didn’t save.").first()).toBeVisible();
 });
+
+test("recorded answers are listed on Your videos, playable and linked from Settings and Progress", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/videos");
+  await expect(page.getByText("No videos yet")).toBeVisible();
+
+  await page.goto("/session/work-001?mode=video");
+  await page.getByRole("button", { name: "Turn on camera" }).click();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Finish, next question" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Finish answer" }).click();
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Save recording 1 to phone" })).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "See your videos" }).click();
+  await expect(page.getByRole("heading", { name: "Your videos" })).toBeVisible();
+  const item = page.getByTestId("video-attempt");
+  await expect(item).toHaveCount(1);
+  await expect(item.getByRole("button", { name: "Save to phone" })).toHaveCount(2);
+  await item.getByRole("button", { name: "Play" }).first().click();
+  await expect(item.getByLabel("Recorded answer")).toBeVisible();
+
+  await page.goto("/progress");
+  await expect(page.getByRole("link", { name: "Your videos" })).toBeVisible();
+});

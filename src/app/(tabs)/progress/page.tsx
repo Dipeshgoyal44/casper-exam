@@ -144,6 +144,11 @@ export default function Progress() {
           )}
 
           <h2 className="mt-8 mb-3 text-2xl font-semibold">History</h2>
+          {attempts.some((x) => x.recordingIds?.length) && (
+            <Link href="/videos" className="-mt-1 mb-3 inline-flex items-center gap-1 min-h-11 text-primary font-semibold">
+              <Icon name="play" size={18} /> Your videos
+            </Link>
+          )}
           <ul className="space-y-3">
             {attempts.map((a) => {
               const s = getScenario(a.scenarioId);

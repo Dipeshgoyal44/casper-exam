@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { shareVideo, videoFileName } from "@/lib/share-video";
 import { deleteRecording, recordingsFor, saveAttempt, type Attempt, type Recording } from "@/lib/db";
 import { formatBytes } from "@/lib/recorder";
 import { Icon } from "./icons";
@@ -102,7 +103,15 @@ function VideoAnswers({ attempt, questions }: { attempt: Attempt; questions: [st
               <>
                 <BlobVideo blob={rec.blob} />
                 <div className="mt-2 flex items-center justify-between text-sm text-ink-soft">
-                  <span>{formatBytes(rec.blob.size)} · on this device only</span>
+                  <span>{formatBytes(rec.blob.size)} · in this app only</span>
+                  <Button
+                    variant="ghost"
+                    className="min-h-10 px-3 ml-auto"
+                    onClick={() => void shareVideo(rec.blob, videoFileName(questions[i].slice(0, 30), i, rec.mimeType))}
+                    aria-label={`Save recording ${i + 1} to phone`}
+                  >
+                    <Icon name="download" size={18} /> Save
+                  </Button>
                   <Button variant="ghost" className="min-h-10 px-3 text-danger" onClick={() => remove(rec)} aria-label={`Delete recording ${i + 1}`}>
                     <Icon name="close" size={18} /> Delete
                   </Button>

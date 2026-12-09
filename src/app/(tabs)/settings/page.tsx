@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AiSettingsSection } from "@/components/ai-settings";
 import { Icon } from "@/components/icons";
-import { Button, Card, Eyebrow, Page, Spinner, cx } from "@/components/ui";
+import { Button, ButtonLink, Card, Eyebrow, Page, Spinner, cx } from "@/components/ui";
 import { LAST_CHECKED } from "@/config/casper";
 import { deleteAllRecordings, exportBackup, importBackup, parseBackup, videoUsage, type Settings } from "@/lib/db";
 import { formatBytes } from "@/lib/recorder";
@@ -238,12 +238,17 @@ function VideoStorage() {
               : `${usage.count} ${usage.count === 1 ? "video" : "videos"} · ${formatBytes(usage.bytes)}`}
         </p>
         <p className="mt-1 text-ink-soft">
-          Videos never leave this phone and aren’t in backups.
+          Videos stay inside this app on this phone (not in your Photos) and aren’t in backups. Open one to save a copy to your phone.
           {quota ? ` About ${formatBytes(quota)} of space is available to the app.` : ""}
         </p>
-        <Button variant="danger" className="mt-4" disabled={!usage?.count} onClick={clear}>
-          Delete all videos
-        </Button>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <ButtonLink href="/videos" variant="secondary" icon="play">
+            See your videos
+          </ButtonLink>
+          <Button variant="danger" disabled={!usage?.count} onClick={clear}>
+            Delete all videos
+          </Button>
+        </div>
       </Card>
     </section>
   );

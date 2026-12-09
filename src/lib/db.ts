@@ -194,6 +194,10 @@ function blobBytes(b: Blob): Promise<ArrayBuffer> {
     fr.readAsArrayBuffer(b);
   });
 }
+export async function getRecording(id: string): Promise<Recording | null> {
+  const r = await (await db()).get("recordings", id);
+  return r ? fromStored(r) : null;
+}
 export async function deleteRecording(id: string) {
   await (await db()).delete("recordings", id);
 }
