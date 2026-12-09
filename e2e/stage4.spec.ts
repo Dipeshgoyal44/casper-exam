@@ -187,3 +187,22 @@ test("Learn reminds about STAT", async ({ page }) => {
   await expect(page.getByTestId("stat-note")).toContainText("STAT");
   await expect(page.getByRole("link", { name: /STAT on ACER/ })).toHaveAttribute("href", "https://stat.acer.org/");
 });
+
+test("a double tap doesn't skip two steps", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/session/vet-001");
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  const ready = page.getByRole("button", { name: "I’m ready" });
+  await expect(ready).not.toHaveAttribute("aria-disabled", "true");
+  // Two taps 80 ms apart: the second lands where "I'm done" appears.
+  await ready.evaluate(async (el) => {
+    (el as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 80));
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("I’m done"))?.click();
+  });
+  // Still answering: the session didn't end, and the clock is still running.
+  await page.waitForTimeout(2000);
+  await expect(page).toHaveURL(/\/session\//);
+  await expect(page.getByRole("button", { name: "I’m done" })).toBeVisible();
+  await expect(page.getByLabel("Answer to question 1")).toBeEditable();
+});

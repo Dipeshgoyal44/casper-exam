@@ -33,6 +33,7 @@ export function ReviewView() {
   const [improve, setImprove] = useState("");
   const now = useNow();
   const [celebrate, setCelebrate] = useState<null | { streak: number; first: boolean }>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -68,6 +69,8 @@ export function ReviewView() {
   const allRated = scenario.aspects.every((a) => ratings[a]);
 
   const save = async () => {
+    if (saving) return;
+    setSaving(true);
     const before = computeStreak(
       app.attempts.filter((a) => a.ratings && Object.keys(a.ratings).length).map((a) => a.createdAt),
       Date.now(),
@@ -227,7 +230,7 @@ export function ReviewView() {
 
         <div className="mt-6 space-y-3">
           {!rated ? (
-            <Button size="lg" disabled={!allRated} onClick={save}>
+            <Button size="lg" disabled={!allRated || saving} onClick={save}>
               {allRated ? "Save review" : "Rate each skill to save"}
             </Button>
           ) : (

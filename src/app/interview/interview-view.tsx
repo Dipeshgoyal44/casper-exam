@@ -279,7 +279,7 @@ function Run({ q, startAt, onClose, onDone }: { q: InterviewQuestion; startAt: n
       onClose={onClose}
       timer={{ remaining: timer.remaining, total, done: timer.done, low: !thinking && timer.remaining <= 20 }}
       footer={
-        <Button size="lg" onClick={timer.skip} disabled={timer.done} iconRight="arrowRight">
+        <Button size="lg" onClick={timer.skip} aria-disabled={timer.settling || undefined} disabled={timer.done} iconRight="arrowRight">
           {thinking ? "Start speaking" : "I’m done"}
         </Button>
       }

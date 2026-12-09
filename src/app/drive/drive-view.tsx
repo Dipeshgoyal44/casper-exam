@@ -334,7 +334,7 @@ function Run({
               speak(q === null ? promptForSpeech(scenario.role, scenario.prompt) : scenario.questions[q]);
             }}
           />
-          <Button size="xl" onClick={timer.skip} disabled={timer.done} iconRight="arrowRight">
+          <Button size="xl" onClick={timer.skip} aria-disabled={timer.settling || undefined} disabled={timer.done} iconRight="arrowRight">
             {q === null ? "Ready" : q === 0 ? "Next question" : "Finished"}
           </Button>
         </div>
@@ -393,7 +393,10 @@ function Feedback({
   const [busy, setBusy] = useState(false);
   const rated = scenario.aspects.every((a) => ratings[a]);
 
+  const sent = useRef(false);
   const next = async () => {
+    if (sent.current) return; // ignore a double tap
+    sent.current = true;
     setBusy(true);
     await onNext(rated ? ratings : null, notes);
   };

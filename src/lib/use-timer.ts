@@ -7,6 +7,9 @@ import * as T from "./timer";
  * React wrapper around the pure timer engine. Starts at `startAt` (a timestamp
  * taken in the click handler that began the session). Re-renders ~4×/second.
  */
+/** Taps are ignored for this long after a step starts. */
+export const SETTLE_MS = 450;
+
 export function useTimer(
   phases: T.Phase[],
   startAt: number,
@@ -40,13 +43,22 @@ export function useTimer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  // Right after a step changes, a second tap from a double tap would land on
+  // the new step's button (often in the same place) and skip it too.
+  const settling = !state.done && state.pausedAt == null && now >= state.phaseStartedAt && now - state.phaseStartedAt < SETTLE_MS;
+
   return {
     state,
+    settling,
     phase: T.current(state),
     remaining: T.remaining(state, now),
     done: state.done,
     paused: state.pausedAt != null,
-    skip: () => setState((s) => T.skip(s, Date.now())),
+    skip: () => {
+      const t = Date.now();
+      setNow(t);
+      setState((s) => (t - s.phaseStartedAt < SETTLE_MS ? s : T.skip(s, t)));
+    },
     pause: () => setState((s) => T.pause(s, Date.now())),
     resume: () => {
       const t = Date.now();

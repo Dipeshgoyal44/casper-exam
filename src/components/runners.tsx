@@ -60,7 +60,7 @@ export function TypedRunner({ onDone, ...p }: Common & { onDone: (answers: [stri
                 <Icon name={timer.paused ? "play" : "pause"} />
               </Button>
             )}
-            <Button size="lg" className="flex-1" onClick={timer.skip} iconRight="arrowRight">
+            <Button size="lg" className="flex-1" onClick={timer.skip} aria-disabled={timer.settling || undefined} iconRight="arrowRight">
               {answering ? "I’m done" : "I’m ready"}
             </Button>
           </>
@@ -176,7 +176,7 @@ export function VideoRunner({
       footer={
         !timer.done &&
         !countdown && (
-          <Button size="lg" className="flex-1" onClick={timer.skip} iconRight="arrowRight" variant={recording ? "secondary" : "primary"}>
+          <Button size="lg" className="flex-1" onClick={timer.skip} aria-disabled={timer.settling || undefined} iconRight="arrowRight" variant={recording ? "secondary" : "primary"}>
             {recording ? (q === 0 ? "Finish, next question" : "Finish answer") : "I’m ready"}
           </Button>
         )

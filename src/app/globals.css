@@ -127,8 +127,8 @@ h1, h2, h3, .font-display {
   100% { transform: translate3d(var(--drift, 20px), 70vh, 0) rotate(var(--spin, 240deg)); opacity: 0; }
 }
 .anim-bob { animation: bob 3.6s ease-in-out infinite; }
-.anim-rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.anim-pop { animation: pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-rise { animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-pop { animation: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .leaf { animation: leaf-fall 2.4s cubic-bezier(0.3, 0.4, 0.5, 1) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -146,4 +146,9 @@ h1, h2, h3, .font-display {
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Respond to taps straight away: no waiting to see if it's a double-tap zoom. */
+a, button, label, summary, select, input, textarea, [role="button"], [role="radio"], [role="switch"], [role="tab"] {
+  touch-action: manipulation;
 }

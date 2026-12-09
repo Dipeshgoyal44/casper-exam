@@ -213,7 +213,7 @@ function Station({
       onClose={onClose}
       timer={{ remaining: timer.remaining, total, done: timer.done, low: !reading && timer.remaining <= 60 }}
       footer={
-        <Button size="lg" onClick={timer.skip} disabled={timer.done} iconRight="arrowRight">
+        <Button size="lg" onClick={timer.skip} aria-disabled={timer.settling || undefined} disabled={timer.done} iconRight="arrowRight">
           {reading ? "Enter the room" : "End station"}
         </Button>
       }
@@ -300,7 +300,7 @@ function Changeover({
       title="Next station"
       onClose={onClose}
       footer={
-        <Button size="lg" onClick={timer.skip} iconRight="arrowRight">
+        <Button size="lg" onClick={timer.skip} aria-disabled={timer.settling || undefined} iconRight="arrowRight">
           I’m ready
         </Button>
       }

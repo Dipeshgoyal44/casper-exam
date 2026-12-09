@@ -246,7 +246,7 @@ function BreakScreen({
       title={label}
       onClose={onClose}
       footer={
-        <Button size="lg" onClick={timer.skip} iconRight="arrowRight">
+        <Button size="lg" onClick={timer.skip} aria-disabled={timer.settling || undefined} iconRight="arrowRight">
           Skip break, keep going
         </Button>
       }
