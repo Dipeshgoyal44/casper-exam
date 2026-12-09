@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AiSettingsSection } from "@/components/ai-settings";
 import { Icon } from "@/components/icons";
 import { Button, Card, Eyebrow, Page, Spinner, cx } from "@/components/ui";
 import { LAST_CHECKED } from "@/config/casper";
@@ -124,6 +125,8 @@ export default function SettingsPage() {
           </Row>
         </Card>
       </section>
+
+      <AiSettingsSection />
 
       <section className="mt-8">
         <Eyebrow>Your data</Eyebrow>

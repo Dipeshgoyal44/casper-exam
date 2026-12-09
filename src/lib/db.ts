@@ -4,6 +4,7 @@
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Aspect } from "@/content/types";
+import type { AiFeedback, AiModel } from "./ai-feedback";
 import type { AspectStats, Card } from "./srs";
 
 export type Profile = {
@@ -47,6 +48,8 @@ export type Attempt = {
   mockId?: string;
   /** Feedback giver's notes (drive mode). */
   partnerNotes?: string;
+  /** Optional AI feedback on typed answers. */
+  aiFeedback?: AiFeedback;
 };
 
 export type Recording = { id: string; attemptId: string; question: number; blob: Blob; mimeType: string; createdAt: number };
@@ -120,6 +123,19 @@ export async function getInterviewNotes(): Promise<InterviewNotes> {
 }
 export async function saveInterviewNotes(n: InterviewNotes) {
   await (await db()).put("kv", n, "interview");
+}
+
+/**
+ * AI feedback settings. Kept apart from Settings so the API key is never put
+ * in a backup file.
+ */
+export type AiSettings = { enabled: boolean; model: AiModel; apiKey: string };
+export const DEFAULT_AI: AiSettings = { enabled: false, model: "opus", apiKey: "" };
+export async function getAiSettings(): Promise<AiSettings> {
+  return { ...DEFAULT_AI, ...((await (await db()).get("kv", "ai")) as Partial<AiSettings> | undefined) };
+}
+export async function saveAiSettings(a: AiSettings) {
+  await (await db()).put("kv", a, "ai");
 }
 
 // ---- attempts & cards ----

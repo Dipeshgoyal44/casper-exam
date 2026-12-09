@@ -14,7 +14,9 @@ A calm, friendly practice app for the **Casper** test and **MMI**, built for a f
 | --- | --- | --- |
 | 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | Done |
 | 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with optional breaks, drive & hike mode (offline, big buttons, read-aloud, two players, roles swap), offline service worker, delete-all-videos with storage readout | Done |
-| 3 · Extras | MMI stations (1, 3 or a full 8-station circuit) with timed follow-ups and changeovers, progress charts (sessions per week, each skill’s trend with a table view), 83 original scenarios | Done (AI feedback not added: waiting on your OK) |
+| 3 · Extras | MMI stations (1, 3 or a full 8-station circuit) with timed follow-ups and changeovers, progress charts (sessions per week, each skill’s trend with a table view), 83 original scenarios | Done |
+
+| 4 · Depth & AI | Self-rating levels explained per skill, 24 annotated strong example answers, an interview question bank (25 “about you” questions with guidance, private notes and timed out-loud practice), Know the profession (8 sourced NZ explainers with a checked date), optional AI feedback on typed answers | Done |
 
 Content: 83 original scenarios across vet, study, work, friends & whānau and community settings (all in `docs/review/scenarios.md` for review), 9 lessons. Regenerate the review file with `npm run scenarios:md`.
 
@@ -46,11 +48,24 @@ Edit [`src/config/casper.ts`](src/config/casper.ts) and bump `LAST_CHECKED`. Eve
 1. Push this repo to GitHub (already done if you’re reading this there).
 2. Go to <https://vercel.com/new>, sign in with GitHub and **Import** the `casper-exam` repository.
 3. Framework preset: **Next.js** (auto-detected). Leave build command (`next build`) and output settings as default.
-4. No environment variables are needed for v1.
+4. No environment variables are needed. To offer AI feedback with a shared key, see below.
 5. Click **Deploy**. You’ll get a URL like `paws-and-think.vercel.app`.
 6. Optional: in Project → Settings → Domains, add a custom domain.
 
 Every push to the production branch redeploys automatically; other branches get preview URLs.
+
+### AI feedback (optional)
+
+AI feedback is **off by default** and clearly labelled as practice feedback, not a Casper score. It works on typed answers only. There are two ways to give it an API key:
+
+- **Own key on the phone (simplest):** in the app, Settings → AI feedback → turn it on → paste a key. The key stays on that phone and is never put in backup files. It’s sent with each feedback request to this app’s server, which passes it to Anthropic and doesn’t store it.
+- **Shared key on Vercel:** Project → Settings → Environment Variables → add `ANTHROPIC_API_KEY` → redeploy. Everyone using the site can then get feedback without their own key, limited to 5 a minute and 30 a day per person, and 500 a day overall (best effort: the limits live in server memory, so treat them as a speed bump, not a guarantee).
+
+Getting a key: sign in at <https://console.anthropic.com> (an Anthropic developer account, separate from a Claude.ai subscription), add some credit, and create a key under API keys. There’s no free tier, so **set a monthly spend limit** in the Console under Limits. That limit is the real protection against surprise bills.
+
+Models (choose in Settings): Claude Opus 5.5 (default, roughly 5–10 US cents per answer) or Claude Haiku 5.5 (well under a cent, less nuanced). Opus requests have server-side refusal fallbacks enabled: if the model declines a request, the API retries it on a fallback model in the same call.
+
+What is sent: the scenario, its questions, the things-to-consider list, the skill rubrics and the typed answers. Nothing else (no name, test date, videos or history).
 
 ### Install on a phone
 
@@ -70,6 +85,8 @@ Tested here (automated):
 - **Drive & hike:** names, roles swapping each round, feedback ratings saved only for the person preparing.
 - **MMI:** reading time choice, 8-minute station, follow-ups appearing over time and on demand, 3-station circuit with changeovers, review.
 - **Progress charts:** weekly sessions, skill trend values and the table view.
+- **AI feedback:** off by default; key saved on device and kept out of backups; request contents; feedback shown, labelled and kept after saving the review; server error messages shown. The API is mocked in browser tests. The real route was checked for missing key, bad input, too-short answers and a rejected key (a real call to Anthropic returned “not authorised”, handled cleanly). Prompt building, output validation and rate limiting are unit tested.
+- **Interview bank and Know the profession:** notes saving, timed practice, follow-ups, practised marks; every explainer has https sources and a checked date; every model answer belongs to a real scenario.
 - **Content:** 80+ scenarios, every setting and skill well covered, te ao Māori and rural situations included, every acted scene has dialogue.
 - **Offline:** after one visit, the app reloads and navigates with the network switched off (pages, fonts and scripts precached by the service worker).
 - **Screen sizes:** Pixel 7 and iPhone 15 viewports.
@@ -82,13 +99,15 @@ Not tested yet (please check on real devices):
 - **Read-aloud voices:** uses the phone’s built-in voices (prefers NZ, then Australian, then British English). Voice quality and offline availability differ by phone; not testable here.
 - **Offline on real phones:** the service worker is tested in Chromium. On iPhone, install to the Home Screen and open the app once with signal before relying on it offline.
 - **Phone sleeping mid-timer:** timers catch up from the clock when the screen wakes (unit tested), but recording stops if the phone locks.
+- **A real AI feedback response:** no API key was available here, so the quality of the feedback and the real response time (Opus can take 20–40 seconds) still need checking with a real key.
 - **Screen readers:** semantic roles and labels are in place but haven’t been tried with VoiceOver/TalkBack.
 
 ## Project layout
 
 ```
 src/config/casper.ts        official facts, timings, sources, conflicts
-src/content/                scenarios, lessons, types
+src/content/                scenarios, lessons, model answers, interview bank, profession explainers
+src/app/api/feedback/       AI feedback route (the only server code)
 src/lib/                    timer engine, spaced repetition, streaks, IndexedDB storage, app store
 src/app/                    screens (App Router)
 src/components/             UI kit, icons, Pip the mascot

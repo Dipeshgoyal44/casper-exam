@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AspectIcon, Icon, Paw } from "@/components/icons";
 import { Pip } from "@/components/mascots";
+import { AiFeedbackCard } from "@/components/ai-feedback-card";
 import { AttemptAnswers } from "@/components/attempt-answers";
 import { MadeUpNote, ScenarioPrompt } from "@/components/scenario";
 import { Button, ButtonLink, Card, Eyebrow, LeafBurst, Page, Spinner, TopBar, cx } from "@/components/ui";
@@ -158,6 +159,8 @@ export function ReviewView() {
             ))}
           </ul>
         </section>
+
+        <AiFeedbackCard attempt={attempt} scenario={scenario} onSaved={setAttempt} />
 
         {MODEL_ANSWERS[scenario.id] && <ModelAnswerCard id={scenario.id} questions={scenario.questions} rated={rated} />}
 
