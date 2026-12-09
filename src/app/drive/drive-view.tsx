@@ -7,6 +7,7 @@ import { Pip } from "@/components/mascots";
 import { ScenarioPrompt } from "@/components/scenario";
 import { SessionShell } from "@/components/session-shell";
 import { Button, Card, Eyebrow, Spinner, cx } from "@/components/ui";
+import { RATING_LABELS, ratingMeaning } from "@/content/rating";
 import { ALL_SCENARIOS } from "@/content/scenarios";
 import { ASPECT_LABEL, type Aspect, type Scenario } from "@/content/types";
 import { uid } from "@/lib/db";
@@ -16,7 +17,6 @@ import { useApp } from "@/lib/store";
 import { buildPhases, formatClock } from "@/lib/timer";
 import { useTimer } from "@/lib/use-timer";
 
-const RATING_WORDS = ["", "Missed it", "Touched on it", "Solid", "Strong", "Excellent"];
 
 type Players = [string, string];
 type Stage =
@@ -446,7 +446,7 @@ function Feedback({
                     key={n}
                     role="radio"
                     aria-checked={ratings[a] === n}
-                    aria-label={`${n}: ${RATING_WORDS[n]}`}
+                    aria-label={`${n}: ${RATING_LABELS[n]}`}
                     onClick={() => setRatings({ ...ratings, [a]: n })}
                     className={cx(
                       "h-16 rounded-2xl font-semibold text-2xl border transition-colors",
@@ -457,7 +457,15 @@ function Feedback({
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 h-5 text-sm text-ink-soft text-right">{ratings[a] ? RATING_WORDS[ratings[a]!] : ""}</p>
+              <p className="mt-2 min-h-10 text-sm text-ink-soft">
+                {ratings[a] ? (
+                  <>
+                    <strong className="text-ink">{RATING_LABELS[ratings[a]!]}:</strong> {ratingMeaning(a, ratings[a]!)}
+                  </>
+                ) : (
+                  "Tap a number to see what it means."
+                )}
+              </p>
             </Card>
           ))}
         </section>

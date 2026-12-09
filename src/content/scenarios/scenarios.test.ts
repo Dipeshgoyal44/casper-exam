@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MODEL_ANSWERS } from "../model-answers";
 import { parseDialogue } from "@/components/scenario";
 import { ASPECTS } from "../types";
 import { ALL_SCENARIOS } from ".";
@@ -46,6 +47,19 @@ describe("scenario bank", () => {
   it("includes te ao Māori and rural NZ situations", () => {
     expect(ALL_SCENARIOS.filter((s) => s.tags?.includes("te-ao-maori")).length).toBeGreaterThanOrEqual(3);
     expect(ALL_SCENARIOS.filter((s) => s.tags?.includes("rural")).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("has 20+ model answers, each for a real scenario and both questions", () => {
+    const ids = new Set(ALL_SCENARIOS.map((s) => s.id));
+    const entries = Object.entries(MODEL_ANSWERS);
+    expect(entries.length).toBeGreaterThanOrEqual(20);
+    for (const [id, m] of entries) {
+      expect(ids.has(id), id).toBe(true);
+      expect(m.answers.every((a) => a.split(" ").length >= 30), id).toBe(true);
+      expect(m.why.length, id).toBeGreaterThanOrEqual(3);
+    }
+    const settings = new Set(entries.map(([id]) => ALL_SCENARIOS.find((s) => s.id === id)!.setting));
+    expect(settings.size).toBe(5);
   });
 
   it("dialogue lines parse", () => {

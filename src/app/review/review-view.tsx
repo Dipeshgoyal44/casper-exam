@@ -8,6 +8,8 @@ import { AttemptAnswers } from "@/components/attempt-answers";
 import { MadeUpNote, ScenarioPrompt } from "@/components/scenario";
 import { Button, ButtonLink, Card, Eyebrow, LeafBurst, Page, Spinner, TopBar, cx } from "@/components/ui";
 import { LESSON_BY_ASPECT } from "@/content/lessons";
+import { MODEL_ANSWERS } from "@/content/model-answers";
+import { RATING_LABELS, ratingMeaning } from "@/content/rating";
 import { ALL_SCENARIOS, getScenario } from "@/content/scenarios";
 import { ASPECT_LABEL, type Aspect } from "@/content/types";
 import { getAttempt, type Attempt } from "@/lib/db";
@@ -17,7 +19,6 @@ import { useApp } from "@/lib/store";
 import { computeStreak } from "@/lib/streak";
 import { useNow } from "@/lib/use-now";
 
-export const RATING_LABELS = ["", "Missed it", "Touched on it", "Solid", "Strong", "Excellent"];
 
 export function ReviewView() {
   const params = useSearchParams();
@@ -158,6 +159,8 @@ export function ReviewView() {
           </ul>
         </section>
 
+        {MODEL_ANSWERS[scenario.id] && <ModelAnswerCard id={scenario.id} questions={scenario.questions} rated={rated} />}
+
         <section className="mt-8">
           <h2 className="text-2xl font-semibold">Rate yourself</h2>
           <p className="mt-1 text-ink-soft">Be honest, not harsh. This picks what comes back and when. It isn’t a Casper score.</p>
@@ -190,7 +193,15 @@ export function ReviewView() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 h-5 text-sm text-ink-soft text-right">{ratings[a] ? RATING_LABELS[ratings[a]!] : ""}</p>
+                <p className="mt-2 min-h-10 text-sm text-ink-soft" data-testid={`meaning-${a}`}>
+                  {ratings[a] ? (
+                    <>
+                      <strong className="text-ink">{RATING_LABELS[ratings[a]!]}:</strong> {ratingMeaning(a, ratings[a]!)}
+                    </>
+                  ) : (
+                    "Tap a number to see what it means."
+                  )}
+                </p>
               </Card>
             ))}
           </div>
@@ -293,6 +304,51 @@ function Compare({
           </ul>
         </Card>
       )}
+    </section>
+  );
+}
+
+function ModelAnswerCard({ id, questions, rated }: { id: string; questions: [string, string]; rated: boolean }) {
+  const m = MODEL_ANSWERS[id];
+  return (
+    <section className="mt-8">
+      <details className="group rounded-3xl border border-line bg-surface p-5" data-testid="model-answer">
+        <summary className="cursor-pointer list-none flex items-center gap-3">
+          <Icon name="sparkle" className="text-primary shrink-0" />
+          <span className="flex-1">
+            <span className="block font-semibold">See a strong example answer</span>
+            <span className="block text-sm text-ink-soft">
+              {rated ? "One good way to answer, not the only one." : "Tip: rate yourself first, so it doesn’t sway you."}
+            </span>
+          </span>
+          <Icon name="arrowRight" size={18} className="text-ink-faint transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="mt-5 space-y-5">
+          {questions.map((q, i) => (
+            <div key={q}>
+              <p className="font-semibold">
+                <span className="text-primary mr-1">{i + 1}.</span>
+                {q}
+              </p>
+              <p className="mt-2 leading-relaxed">{m.answers[i]}</p>
+            </div>
+          ))}
+          <div className="rounded-2xl bg-primary-tint p-4">
+            <p className="font-semibold text-primary">Why it works</p>
+            <ul className="mt-2 space-y-1.5">
+              {m.why.map((w) => (
+                <li key={w} className="flex gap-2">
+                  <Icon name="check" size={18} className="text-primary shrink-0 mt-0.5" />
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-sm text-ink-soft">
+            Written for practice. Any personal examples in it are made up: in your answers, use your own experiences.
+          </p>
+        </div>
+      </details>
     </section>
   );
 }
