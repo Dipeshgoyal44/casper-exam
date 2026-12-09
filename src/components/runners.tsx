@@ -196,6 +196,8 @@ export function VideoRunner({
           <>
             <ScenarioPrompt scenario={p.scenario} large />
             <ThinkCountdown seconds={timer.remaining} />
+            {/* Keep the camera feeding a preview while she reads: iPhone can stall a camera nobody is watching. */}
+            {stream && <CameraPreview stream={stream} className="!mt-0 fixed bottom-0 left-0 size-px opacity-0 pointer-events-none" />}
           </>
         )}
 

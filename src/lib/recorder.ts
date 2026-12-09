@@ -55,8 +55,9 @@ export async function startCamera(): Promise<{ stream: MediaStream } | { error: 
   if (!recordingSupported()) return { error: "unsupported" };
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } },
-      audio: { echoCancellation: true, noiseSuppression: true },
+      // Plain settings: these are what recorded fine in the camera check on iPhone.
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: true,
     });
     return { stream };
   } catch (err) {
@@ -81,7 +82,7 @@ export function stopStream(stream: MediaStream | null | undefined) {
  * `issue` explains an empty recording, so the review can say what went wrong.
  */
 export class AnswerRecorder {
-  private rec: MediaRecorder;
+  private rec!: MediaRecorder;
   private chunks: Blob[] = [];
   readonly mimeType: string;
   private done: Promise<Blob>;
@@ -90,21 +91,52 @@ export class AnswerRecorder {
   private gotStopEvent = false;
   private gotStartEvent = false;
   private stateAtStop = "";
+  private stopping = false;
+  private restarts = 0;
+  private watchdog: ReturnType<typeof setTimeout> | undefined;
+  private t0 = Date.now();
 
   /** How long stop() waits for the browser before giving up. Phones can be slow to finish a video. */
   static STOP_TIMEOUT_MS = 12_000;
+  /** If nothing has started after this long, start a fresh recorder (seen stalling on iPhone). */
+  static START_WATCHDOG_MS = 5_000;
 
-  constructor(stream: MediaStream, Rec: typeof MediaRecorder = MediaRecorder) {
+  /** Optional event log, used by the camera check. */
+  onLog?: (s: string) => void;
+
+  constructor(
+    private stream: MediaStream,
+    private Rec: typeof MediaRecorder = MediaRecorder,
+    onLog?: (s: string) => void,
+  ) {
+    this.onLog = onLog;
     const type = pickMimeType((t) => Rec.isTypeSupported(t));
-    // Try our preferred settings, then simpler ones, then let the browser choose.
-    const attempts: (MediaRecorderOptions | undefined)[] = type
-      ? [{ mimeType: type, videoBitsPerSecond: 1_000_000 }, { mimeType: type }, undefined]
-      : [undefined];
-    let rec: MediaRecorder | null = null;
+    this.opts = type ? [{ mimeType: type, videoBitsPerSecond: 1_000_000 }, { mimeType: type }, undefined] : [undefined];
+    this.begin();
+    this.mimeType = this.rec.mimeType || type || "video/mp4";
+    let settled = false;
+    this.done = new Promise((resolve) => {
+      this.finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(this.watchdog);
+        resolve(new Blob(this.chunks, { type: this.mimeType }));
+      };
+    });
+  }
+
+  private opts: (MediaRecorderOptions | undefined)[];
+
+  private log(s: string) {
+    this.onLog?.(`${((Date.now() - this.t0) / 1000).toFixed(1)}s ${s}`);
+  }
+
+  /** Create and start a recorder, trying preferred settings, then simpler ones, then the browser's choice. */
+  private begin() {
     let lastError: unknown = null;
-    for (const opts of attempts) {
+    for (const opts of this.opts) {
       try {
-        const r = new Rec(stream, opts);
+        const r = new this.Rec(this.stream, opts);
         this.wire(r);
         try {
           // Chunks every second, so a recording that ends badly keeps most of the answer.
@@ -112,54 +144,82 @@ export class AnswerRecorder {
         } catch {
           r.start();
         }
-        rec = r;
-        break;
+        this.rec = r;
+        this.log(`recorder started (${r.mimeType || opts?.mimeType || "default type"}, state ${r.state})`);
+        this.watchdog = setTimeout(() => this.checkStarted(), AnswerRecorder.START_WATCHDOG_MS);
+        return;
       } catch (e) {
         lastError = e;
+        this.log(`couldn’t start with ${opts?.mimeType ?? "defaults"} (${(e as Error)?.name})`);
       }
     }
-    if (!rec) throw lastError ?? new Error("Couldn’t start recording");
-    this.rec = rec;
-    this.mimeType = rec.mimeType || type || "video/mp4";
-    let settled = false;
-    this.done = new Promise((resolve) => {
-      this.finish = () => {
-        if (settled) return;
-        settled = true;
-        resolve(new Blob(this.chunks, { type: this.mimeType }));
-      };
-    });
+    throw lastError ?? new Error("Couldn’t start recording");
+  }
+
+  private checkStarted() {
+    if (this.stopping || this.gotStartEvent || this.chunks.length || this.restarts >= 2) return;
+    this.restarts++;
+    this.log(`nothing recorded yet: restarting the recorder (try ${this.restarts + 1})`);
+    const old = this.rec;
+    old.ondataavailable = old.onstart = old.onstop = old.onerror = null;
+    try {
+      old.stop();
+    } catch {
+      /* already stopped */
+    }
+    try {
+      this.begin();
+    } catch {
+      /* keep the old one; stop() will report the problem */
+    }
   }
 
   private wire(r: MediaRecorder) {
     r.ondataavailable = (e) => {
+      this.log(`data ${e.data?.size ?? 0} bytes`);
       if (e.data && e.data.size) this.chunks.push(e.data);
     };
     r.onstart = () => {
+      this.log("start event");
       this.gotStartEvent = true;
     };
     r.onstop = () => {
+      this.log("stop event");
       this.gotStopEvent = true;
       this.finish?.();
     };
     r.onerror = (e) => {
       const err = (e as Event & { error?: DOMException }).error;
       this.errorName = err?.name || "error";
+      this.log(`error ${this.errorName}`);
       this.finish?.();
     };
+  }
+
+  private trackState(): string {
+    try {
+      const v = this.stream.getVideoTracks?.()[0];
+      if (!v) return "no camera track";
+      return `camera ${v.readyState}${v.muted ? ", muted" : ""}`;
+    } catch {
+      return "camera ?";
+    }
   }
 
   /** Why the recording came out empty, in plain words (empty string if it didn't). */
   get issue(): string {
     if (this.chunks.length) return "";
-    const detail = ` [${this.mimeType || "no type"}; started ${this.gotStartEvent ? "yes" : "no"}; state at stop ${this.stateAtStop || "?"}]`;
+    const detail = ` [${this.mimeType || "no type"}; started ${this.gotStartEvent ? "yes" : "no"}; state at stop ${this.stateAtStop || "?"}; ${this.trackState()}${this.restarts ? `; restarted ${this.restarts}x` : ""}]`;
     if (this.errorName) return `the recorder stopped with an error (${this.errorName})${detail}`;
     if (!this.gotStopEvent) return `the phone never finished the recording${detail}`;
     return `the phone recorded no video data${detail}`;
   }
 
   stop(): Promise<Blob> {
+    this.stopping = true;
+    clearTimeout(this.watchdog);
     this.stateAtStop ||= this.rec.state;
+    this.log(`stopping (state ${this.rec.state}, ${this.trackState()})`);
     if (this.rec.state === "inactive") {
       // Already stopped (or never really started): let any last data event land, then finish.
       setTimeout(this.finish, 300);

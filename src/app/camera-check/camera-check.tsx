@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button, Card, Eyebrow, Page, TopBar } from "@/components/ui";
 import { db } from "@/lib/db";
+import { AnswerRecorder, startCamera } from "@/lib/recorder";
 
 /**
  * Records three short clips with different recorder settings and logs what
@@ -15,8 +16,9 @@ type Variant = { label: string; options?: MediaRecorderOptions; timeslice?: numb
 const VARIANTS: Variant[] = [
   { label: "A · app settings (MP4, 1 Mbps, 1 s chunks)", options: { mimeType: "video/mp4", videoBitsPerSecond: 1_000_000 }, timeslice: 1000 },
   { label: "B · MP4, no chunks", options: { mimeType: "video/mp4" } },
-  { label: "C · phone’s defaults, no chunks" },
 ];
+const IDLE_MS = 15_000;
+const PRACTICE_CLIP_MS = 10_000;
 const CLIP_MS = 3000;
 const WAIT_MS = 15_000;
 
@@ -63,8 +65,43 @@ export function CameraCheck() {
     }
     stream.getTracks().forEach((t) => t.stop());
     if (preview.current) preview.current.srcObject = null;
+    await practiceLike();
     log(`Done at ${stamp()}.`);
     setRunning(false);
+  }
+
+  /** D: exactly how practice records: the app’s camera call, an idle wait while “reading”, then the app’s recorder. */
+  async function practiceLike() {
+    log(`— D · like practice (camera idle ${IDLE_MS / 1000}s, then ${PRACTICE_CLIP_MS / 1000}s answer)`);
+    const r = await startCamera();
+    if ("error" in r) {
+      log(`  camera: FAILED (${r.error})`);
+      return;
+    }
+    const stream = r.stream;
+    const v = stream.getVideoTracks()[0];
+    if (v) {
+      v.onmute = () => log(`  ${stamp()} camera muted`);
+      v.onunmute = () => log(`  ${stamp()} camera unmuted`);
+      v.onended = () => log(`  ${stamp()} camera ended`);
+    }
+    if (preview.current) preview.current.srcObject = stream;
+    log(`  ${stamp()} camera on, waiting like the reading time`);
+    await sleep(IDLE_MS);
+    log(`  ${stamp()} camera ${v?.readyState}${v?.muted ? ", muted" : ""}`);
+    let rec: AnswerRecorder;
+    try {
+      rec = new AnswerRecorder(stream, MediaRecorder, (s) => log(`  ${s}`));
+    } catch (e) {
+      log(`  start: FAILED (${(e as Error).name})`);
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    await sleep(PRACTICE_CLIP_MS);
+    const blob = await rec.stop();
+    log(`  result: ${blob.size} bytes${rec.issue ? ` (${rec.issue})` : ""}`);
+    stream.getTracks().forEach((t) => t.stop());
+    if (preview.current) preview.current.srcObject = null;
   }
 
   async function recordOnce(stream: MediaStream, v: Variant) {
@@ -132,7 +169,7 @@ export function CameraCheck() {
       <Page>
         <h1 className="pt-2 text-4xl font-semibold">Camera check</h1>
         <p className="mt-2 text-ink-soft">
-          Records three 3-second test clips with different settings and shows what your phone does. It takes about a minute. Nothing is
+          Records two short test clips, then one the way practice does, and shows what your phone does. It takes about a minute. Nothing is
           kept. If video answers aren’t saving, run this and send a screenshot (or the copied report) to whoever set up the app.
         </p>
         <video ref={preview} autoPlay muted playsInline className="mt-5 w-full aspect-[4/3] rounded-2xl bg-black object-cover -scale-x-100" />

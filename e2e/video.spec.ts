@@ -142,6 +142,7 @@ test("camera check records test clips and reports what happened", async ({ page 
   const report = page.getByTestId("camera-report");
   await expect(report).toContainText("Camera: ok", { timeout: 10_000 });
   await expect(report).toContainText("Done at", { timeout: 60_000 });
-  await expect(report).toContainText("— C · phone’s defaults");
+  await expect(report).toContainText("— D · like practice");
+  await expect(report).toContainText(/result: [1-9]\d+ bytes\n/);
   await expect(report).toContainText("storage: ok");
 });

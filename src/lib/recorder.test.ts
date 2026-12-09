@@ -47,7 +47,8 @@ describe("AnswerRecorder", () => {
       if (FakeRec.mode === "normal") this.onstop?.();
     }
   }
-  const make = () => new AnswerRecorder({} as MediaStream, FakeRec as unknown as typeof MediaRecorder);
+  const fakeStream = { getVideoTracks: () => [] } as unknown as MediaStream;
+  const make = () => new AnswerRecorder(fakeStream, FakeRec as unknown as typeof MediaRecorder);
 
   it("returns the recording when the browser reports it stopped", async () => {
     FakeRec.mode = "normal";
@@ -64,7 +65,7 @@ describe("AnswerRecorder", () => {
     FakeRec.mode = "dies";
     const r = make();
     expect((await r.stop()).size).toBe(0);
-    expect(r.issue).toMatch(/^the phone never finished the recording \[video\/mp4; started no; state at stop inactive\]$/);
+    expect(r.issue).toMatch(/^the phone never finished the recording \[video\/mp4; started no; state at stop inactive; no camera track\]$/);
   });
 
   it("falls back to simpler settings when the preferred ones fail", async () => {
@@ -77,9 +78,30 @@ describe("AnswerRecorder", () => {
         if (opts?.videoBitsPerSecond) throw new DOMException("no", "NotSupportedError");
       }
     }
-    const r = new AnswerRecorder({} as MediaStream, Picky as unknown as typeof MediaRecorder);
+    const r = new AnswerRecorder(fakeStream, Picky as unknown as typeof MediaRecorder);
     expect(used).toHaveLength(2);
     expect((await r.stop()).size).toBe(3);
     expect(r.issue).toBe("");
+  });
+
+  it("restarts a recorder that never starts, and keeps the new one’s recording", async () => {
+    let made = 0;
+    class Stalls extends FakeRec {
+      n = ++made;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        if (this.n === 1) return; // the stalled one gives nothing
+        this.ondataavailable?.({ data: new Blob(["abcd"]) });
+        this.onstop?.();
+      }
+    }
+    AnswerRecorder.START_WATCHDOG_MS = 20;
+    const r = new AnswerRecorder(fakeStream, Stalls as unknown as typeof MediaRecorder);
+    await new Promise((res) => setTimeout(res, 60));
+    expect(made).toBe(3); // restarted twice (no start event in this fake), then gives up
+    expect((await r.stop()).size).toBe(4);
   });
 });
