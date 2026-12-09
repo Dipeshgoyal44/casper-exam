@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { AnswerRecorder, formatBytes, pickMimeType } from "./recorder";
 
 describe("pickMimeType", () => {
@@ -29,6 +29,9 @@ describe("formatBytes", () => {
 });
 
 describe("AnswerRecorder", () => {
+  beforeEach(() => {
+    AnswerRecorder.MIN_RECORD_MS = 0;
+  });
   class FakeRec {
     static isTypeSupported = () => true;
     state: "inactive" | "recording" = "inactive";
@@ -103,5 +106,22 @@ describe("AnswerRecorder", () => {
     await new Promise((res) => setTimeout(res, 60));
     expect(made).toBe(3); // restarted twice (no start event in this fake), then gives up
     expect((await r.stop()).size).toBe(4);
+  });
+
+  it("keeps recording until the phone can save something when Finish is tapped straight away", async () => {
+    FakeRec.mode = "normal";
+    AnswerRecorder.MIN_RECORD_MS = 80;
+    let stoppedAt = 0;
+    class Timed extends FakeRec {
+      stop() {
+        stoppedAt = Date.now();
+        super.stop();
+      }
+    }
+    const t = Date.now();
+    const r = new AnswerRecorder(fakeStream, Timed as unknown as typeof MediaRecorder);
+    const blob = await r.stop();
+    expect(stoppedAt - t).toBeGreaterThanOrEqual(75);
+    expect(blob.size).toBe(3);
   });
 });

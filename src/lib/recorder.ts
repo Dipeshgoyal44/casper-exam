@@ -98,6 +98,12 @@ export class AnswerRecorder {
 
   /** How long stop() waits for the browser before giving up. Phones can be slow to finish a video. */
   static STOP_TIMEOUT_MS = 12_000;
+  /**
+   * Shortest recording we ask the phone to finish. iPhone delivers its first
+   * video about 2 seconds in; stopped before then, it never finishes at all.
+   * An early "Finish" tap keeps recording in the background until this point.
+   */
+  static MIN_RECORD_MS = 3_000;
   /** If nothing has started after this long, start a fresh recorder (seen stalling on iPhone). */
   static START_WATCHDOG_MS = 5_000;
 
@@ -216,27 +222,38 @@ export class AnswerRecorder {
   }
 
   stop(): Promise<Blob> {
+    if (this.stopping) return this.done;
     this.stopping = true;
     clearTimeout(this.watchdog);
+    const wait = Math.max(0, AnswerRecorder.MIN_RECORD_MS - (Date.now() - this.t0));
+    if (wait > 0 && this.rec.state !== "inactive") {
+      this.log(`finish tapped early: recording ${(wait / 1000).toFixed(1)}s more so the phone can save it`);
+      setTimeout(() => this.stopNow(), wait);
+    } else {
+      this.stopNow();
+    }
+    return this.done;
+  }
+
+  private stopNow() {
     this.stateAtStop ||= this.rec.state;
     this.log(`stopping (state ${this.rec.state}, ${this.trackState()})`);
     if (this.rec.state === "inactive") {
       // Already stopped (or never really started): let any last data event land, then finish.
       setTimeout(this.finish, 300);
-    } else {
-      try {
-        this.rec.requestData?.(); // flush what's buffered, in case "stop" never fires
-      } catch {
-        /* not supported */
-      }
-      try {
-        this.rec.stop();
-      } catch {
-        this.finish();
-      }
-      setTimeout(this.finish, AnswerRecorder.STOP_TIMEOUT_MS);
+      return;
     }
-    return this.done;
+    try {
+      this.rec.requestData?.(); // flush what's buffered, in case "stop" never fires
+    } catch {
+      /* not supported */
+    }
+    try {
+      this.rec.stop();
+    } catch {
+      this.finish();
+    }
+    setTimeout(this.finish, AnswerRecorder.STOP_TIMEOUT_MS);
   }
 }
 

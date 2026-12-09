@@ -149,3 +149,47 @@ test("camera check records test clips and reports what happened", async ({ page 
   await expect(report).toContainText(/result: [1-9]\d+ bytes\n/);
   await expect(report).toContainText("storage: ok");
 });
+
+test("tapping Finish straight away still saves the video (iPhone needs ~2s before it can stop)", async ({ page }) => {
+  // Like her iPhone: stopped within 2 seconds, it never delivers data or a stop event.
+  await page.addInitScript(() => {
+    class SlowStartRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      mimeType = "video/mp4";
+      startedAt = 0;
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstart: (() => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror = null;
+      start() {
+        this.state = "recording";
+        this.startedAt = Date.now();
+        setTimeout(() => this.onstart?.(), 0);
+      }
+      requestData() {}
+      stop() {
+        this.state = "inactive";
+        if (Date.now() - this.startedAt < 2000) return;
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(5000)], { type: "video/mp4" }) });
+        this.onstop?.();
+      }
+    }
+    (window as unknown as { MediaRecorder: unknown }).MediaRecorder = SlowStartRecorder;
+  });
+  await onboard(page);
+  await page.goto("/session/work-001?mode=video");
+  await page.getByRole("button", { name: "Turn on camera" }).click();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Finish, next question" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Finish answer" }).click();
+
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 30_000 });
+  await expect(page.getByTestId("video-issue")).toHaveCount(0);
+  await expect(page.getByText("This video didn’t save.")).toHaveCount(0);
+});
