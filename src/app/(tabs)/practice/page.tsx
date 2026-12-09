@@ -22,10 +22,14 @@ const MODES: ModeDef[] = [
   { title: "MMI stations", sub: `${MMI.stations} × ${MMI.secondsPerStation / 60} min with follow-ups`, icon: "communication", href: () => "/mmi" },
 ];
 
+/** How many scenarios to list before "Show all", so the page isn't one endless scroll. */
+const PREVIEW = 8;
+
 export default function Practice() {
   const { ready, cards, stats } = useApp();
   const [setting, setSetting] = useState<Setting | "all">("all");
   const [aspect, setAspect] = useState<Aspect | "all">("all");
+  const [showAll, setShowAll] = useState(false);
   const now = useNow();
   if (!ready) return <Spinner />;
 
@@ -78,8 +82,7 @@ export default function Practice() {
         <Eyebrow>From Acuity, the makers of Casper</Eyebrow>
         <p className="mt-1 text-lg font-semibold leading-snug">Do the official practice test too</p>
         <p className="mt-1 text-ink-soft">
-          Real past Casper tests are never released, and sharing their questions breaks the test rules. Acuity offers a free practice test
-          in the real format, plus sample scenarios, in your Acuity account. Do it at least once, on a laptop, close to test day.
+          Real past tests are never released. This one is free in your Acuity account, in the real format. Do it at least once, on a laptop, close to test day.
         </p>
         <a
           href="https://acuityinsights.app/test-prep-casper/"
@@ -109,7 +112,7 @@ export default function Practice() {
       </div>
 
       <ul className="mt-4 space-y-3">
-        {list.map((s) => {
+        {(showAll || setting !== "all" || aspect !== "all" ? list : list.slice(0, PREVIEW)).map((s) => {
           const c = cards[s.id];
           const due = c && c.due <= now;
           return (
@@ -130,6 +133,11 @@ export default function Practice() {
         })}
         {!list.length && <p className="text-ink-soft py-6 text-center">Nothing matches those filters yet.</p>}
       </ul>
+      {!showAll && setting === "all" && aspect === "all" && list.length > PREVIEW && (
+        <button onClick={() => setShowAll(true)} className="mt-3 w-full min-h-12 rounded-full border border-line font-semibold text-primary">
+          Show all {list.length}
+        </button>
+      )}
     </Page>
   );
 }

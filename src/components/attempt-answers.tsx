@@ -9,7 +9,16 @@ import { Icon } from "./icons";
 import { Button, Card, cx } from "./ui";
 
 /** Shows an attempt's answers: typed text, or on-device video recordings with replay and delete. */
-export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; questions: [string, string] }) {
+export function AttemptAnswers({
+  attempt,
+  questions,
+  scenario,
+}: {
+  attempt: Attempt;
+  questions: [string, string];
+  /** For “Ask for feedback”: the situation she answered. */
+  scenario?: { title: string; prompt: string };
+}) {
   if (attempt.mode === "video") return <VideoAnswers attempt={attempt} questions={questions} />;
   if (attempt.mode === "drive" || attempt.mode === "mmi")
     return (
@@ -50,7 +59,61 @@ export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; quest
           )}
         </Card>
       ))}
+      <TypingStats attempt={attempt} />
+      {scenario && attempt.answers?.some((a) => a.trim()) && <AskFeedback attempt={attempt} questions={questions} scenario={scenario} />}
     </section>
+  );
+}
+
+const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+
+/** Words written and typing speed: on test day she has 3.5 minutes to type two answers. */
+function TypingStats({ attempt }: { attempt: Attempt }) {
+  const words = (attempt.answers ?? []).reduce((n, a) => n + countWords(a), 0);
+  if (!words) return null;
+  const secs = attempt.typingSeconds;
+  const wpm = secs ? Math.round((words / secs) * 60) : null;
+  return (
+    <p className="text-sm text-ink-soft px-1" data-testid="typing-stats">
+      {words} words
+      {secs ? ` in ${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}` : ""}
+      {wpm ? ` · about ${wpm} words a minute` : ""}
+    </p>
+  );
+}
+
+/** Send the scenario and answers to a friend or mentor for a second opinion. */
+function AskFeedback({ attempt, questions, scenario }: { attempt: Attempt; questions: [string, string]; scenario: { title: string; prompt: string } }) {
+  const [copied, setCopied] = useState(false);
+  const text = [
+    `Could you give me quick feedback on my Casper practice answer? (Made-up practice scenario.)`,
+    ``,
+    `${scenario.title}`,
+    scenario.prompt,
+    ``,
+    ...questions.flatMap((q, i) => [`${i + 1}. ${q}`, attempt.answers?.[i]?.trim() || "(no answer)", ``]),
+    `What would make it stronger?`,
+  ].join("\n");
+  const send = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Feedback on: ${scenario.title}`, text });
+        return;
+      }
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <Button variant="secondary" className="w-full" icon="communication" onClick={send}>
+      {copied ? "Copied: paste it into a message" : "Ask someone for feedback"}
+    </Button>
   );
 }
 

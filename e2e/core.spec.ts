@@ -15,10 +15,9 @@ test("typed session uses official timings, auto-submits, then review and redo-co
   await onboard(page);
 
   await page.getByRole("link", { name: "Start" }).click();
-  // Step 1: tip
-  await expect(page.getByText("Step 1 of 3 · Quick tip")).toBeVisible();
-  await page.getByRole("button", { name: "Got it" }).click();
-  // Step 2: brief → start
+  // Step 1: brief with Pip's tip → start
+  await expect(page.getByText("Step 1 of 2 · Scenario")).toBeVisible();
+  await expect(page.getByTestId("quick-tip")).toBeVisible();
   await page.getByRole("button", { name: "Start the clock" }).click();
   await expect(page.getByTestId("timer")).toContainText("0:30");
 

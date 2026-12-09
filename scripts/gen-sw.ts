@@ -101,6 +101,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Server routes (AI feedback, calendar reminder) always go to the network.
+  if (url.pathname.startsWith("/api/")) return;
 
   // In-app navigation data (React Server Components). If the network is down,
   // fail fast so Next.js falls back to a full page load, served from the cache below.

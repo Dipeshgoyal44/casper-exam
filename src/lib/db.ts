@@ -38,6 +38,8 @@ export type Attempt = {
   createdAt: number;
   /** Typed answers, one per question. */
   answers?: [string, string];
+  /** Seconds spent typing (typed mode), for words per minute. */
+  typingSeconds?: number;
   /** Recording ids, one per question (video mode). */
   recordingIds?: string[];
   ratings?: Partial<Record<Aspect, number>>;

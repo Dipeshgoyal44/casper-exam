@@ -98,6 +98,8 @@ export default function SettingsPage() {
         </Card>
       </section>
 
+      <Reminder />
+
       <section className="mt-8">
         <Eyebrow>Look</Eyebrow>
         <div className="mt-2 grid grid-cols-3 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Theme">
@@ -251,6 +253,39 @@ function VideoStorage() {
           <Button variant="danger" disabled={!usage?.count} onClick={clear}>
             Delete all videos
           </Button>
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+/** Adds a repeating daily reminder to her phone’s calendar (no notifications or account needed). */
+function Reminder() {
+  const [time, setTime] = useState("19:00");
+  return (
+    <section className="mt-8">
+      <Eyebrow>Daily reminder</Eyebrow>
+      <Card className="mt-2 p-5">
+        <p className="text-ink-soft leading-snug">Pip can nudge you each day through your phone’s calendar, with an alert.</p>
+        <div className="mt-3 flex flex-col gap-3">
+          <label className="flex items-center justify-between gap-2 font-semibold">
+            Remind me at
+            <input
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value || "19:00")}
+              className="min-h-11 rounded-xl border border-line bg-surface px-3 font-normal"
+              aria-label="Reminder time"
+            />
+          </label>
+          <a
+            href={`/api/reminder?time=${encodeURIComponent(time)}`}
+            className="inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-primary text-primary-ink font-semibold px-4"
+            data-testid="add-reminder"
+          >
+            <Icon name="calendar" size={18} />
+            Add to calendar
+          </a>
         </div>
       </Card>
     </section>

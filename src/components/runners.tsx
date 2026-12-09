@@ -25,18 +25,24 @@ type Common = {
 
 // ---------------------------------------------------------------- typed
 
-export function TypedRunner({ onDone, ...p }: Common & { onDone: (answers: [string, string]) => void }) {
+export function TypedRunner({ onDone, ...p }: Common & { onDone: (answers: [string, string], typingSeconds?: number) => void }) {
   const phases = useMemo(() => buildPhases("typed", { reflectionSeconds: p.reflectionSeconds }), [p.reflectionSeconds]);
   const [answers, setAnswers] = useState<[string, string]>(["", ""]);
   const answersRef = useRef(answers);
   const finished = useRef(false);
+  // Time spent in the typing phase (pauses excluded), for words-per-minute on the review.
+  const answerLeft = useRef<{ total: number; left: number } | null>(null);
 
   const timer = useTimer(phases, p.startAt, (_ph, done) => {
     if (!done || finished.current) return;
     finished.current = true;
     navigator.vibrate?.(200);
-    setTimeout(() => onDone(answersRef.current), 1200);
+    const t = answerLeft.current;
+    setTimeout(() => onDone(answersRef.current, t ? Math.max(1, t.total - t.left) : undefined), 1200);
   });
+  useEffect(() => {
+    if (timer.phase?.kind === "answer" && !timer.done) answerLeft.current = { total: timer.phase.seconds, left: timer.remaining };
+  }, [timer.phase, timer.remaining, timer.done]);
 
   useLeaveWarning(!timer.done);
 

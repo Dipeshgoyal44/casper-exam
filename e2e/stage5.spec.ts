@@ -65,3 +65,38 @@ test("checklist ticks are kept", async ({ page }) => {
   await expect(page.getByText("1 of 15 ticked")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Book your Casper test date/ })).toHaveAttribute("aria-checked", "true");
 });
+
+test("scenario brief shows Pip's tip, review shows typing speed and ask-for-feedback", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-09T10:00:00+13:00") });
+  await onboard(page);
+  await page.getByRole("link", { name: "Start" }).click();
+  await expect(page.getByTestId("quick-tip")).toBeVisible();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.clock.runFor(1_000);
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await page.getByLabel("Answer to question 1").fill("I would talk to her privately and listen first.");
+  await page.getByLabel("Answer to question 2").fill("Share the work fairly and ask for an extension.");
+  await page.clock.runFor(60_000);
+  await page.getByRole("button", { name: "I’m done" }).click();
+  await page.clock.runFor(3_000);
+  await expect(page).toHaveURL(/\/review\?attempt=/);
+  await expect(page.getByTestId("typing-stats")).toContainText(/18 words in 1:0\d · about 1\d words a minute/);
+  await expect(page.getByRole("button", { name: "Ask someone for feedback" })).toBeVisible();
+});
+
+test("practice lists a few scenarios with Show all, and settings offers a calendar reminder", async ({ page, request }) => {
+  await onboard(page);
+  await page.goto("/practice");
+  await expect(page.getByRole("button", { name: /Show all \d+/ })).toBeVisible();
+  await page.getByRole("button", { name: /Show all \d+/ }).click();
+  await expect(page.getByRole("button", { name: /Show all/ })).toBeHidden();
+
+  await page.goto("/settings");
+  await page.getByLabel("Reminder time").fill("07:30");
+  await expect(page.getByTestId("add-reminder")).toHaveAttribute("href", "/api/reminder?time=07%3A30");
+  const res = await request.get("/api/reminder?time=07:30");
+  expect(res.headers()["content-type"]).toContain("text/calendar");
+  const body = await res.text();
+  expect(body).toContain("RRULE:FREQ=DAILY");
+  expect(body).toMatch(/DTSTART:\d{8}T073000/);
+});

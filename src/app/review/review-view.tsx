@@ -127,7 +127,7 @@ export function ReviewView() {
 
   return (
     <>
-      <TopBar back={rated ? true : "/"} title={rated ? "Your attempt" : today ? "Step 3 of 3 · Review" : "Review"} />
+      <TopBar back={rated ? true : "/"} title={rated ? "Your attempt" : today ? "Step 2 of 2 · Review" : "Review"} />
       <Page nav={false}>
         <div className="pt-2">
           <Eyebrow>{formatWhen(attempt.createdAt)}</Eyebrow>
@@ -147,7 +147,7 @@ export function ReviewView() {
         {previous ? (
           <Compare scenario={scenario} before={previous} after={attempt} ratings={ratings} />
         ) : (
-          <AttemptAnswers attempt={attempt} questions={scenario.questions} />
+          <AttemptAnswers attempt={attempt} questions={scenario.questions} scenario={scenario} />
         )}
 
         <section className="mt-8">
