@@ -74,6 +74,23 @@ export default function Practice() {
         })}
       </div>
 
+      <Card className="mt-6 p-5" data-testid="official-practice">
+        <Eyebrow>From Acuity, the makers of Casper</Eyebrow>
+        <p className="mt-1 text-lg font-semibold leading-snug">Do the official practice test too</p>
+        <p className="mt-1 text-ink-soft">
+          Real past Casper tests are never released, and sharing their questions breaks the test rules. Acuity offers a free practice test
+          in the real format, plus sample scenarios, in your Acuity account. Do it at least once, on a laptop, close to test day.
+        </p>
+        <a
+          href="https://acuityinsights.app/test-prep-casper/"
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex items-center gap-1 min-h-11 text-primary font-semibold"
+        >
+          Acuity’s Casper prep page <Icon name="external" size={16} />
+        </a>
+      </Card>
+
       <h2 className="mt-8 text-2xl font-semibold">All scenarios</h2>
       <p className="text-sm text-ink-soft">All made up for practice. {ALL_SCENARIOS.length} so far.</p>
       <div className="mt-3 -mx-5 px-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Filter by setting">

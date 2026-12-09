@@ -206,3 +206,11 @@ test("a double tap doesn't skip two steps", async ({ page }) => {
   await expect(page.getByRole("button", { name: "I’m done" })).toBeVisible();
   await expect(page.getByLabel("Answer to question 1")).toBeEditable();
 });
+
+test("Practise points to Acuity's official practice test", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/practice");
+  const card = page.getByTestId("official-practice");
+  await expect(card).toContainText("never released");
+  await expect(card.getByRole("link")).toHaveAttribute("href", "https://acuityinsights.app/test-prep-casper/");
+});
