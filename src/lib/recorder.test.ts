@@ -60,8 +60,26 @@ describe("AnswerRecorder", () => {
     expect((await make().stop()).size).toBe(3);
   });
 
-  it("doesn’t hang when the recorder died before stop", async () => {
+  it("doesn’t hang when the recorder died before stop, and says why", async () => {
     FakeRec.mode = "dies";
-    expect((await make().stop()).size).toBe(0);
+    const r = make();
+    expect((await r.stop()).size).toBe(0);
+    expect(r.issue).toBe("the phone never finished the recording");
+  });
+
+  it("falls back to simpler settings when the preferred ones fail", async () => {
+    FakeRec.mode = "normal";
+    const used: unknown[] = [];
+    class Picky extends FakeRec {
+      constructor(_s: unknown, opts?: { videoBitsPerSecond?: number }) {
+        super();
+        used.push(opts);
+        if (opts?.videoBitsPerSecond) throw new DOMException("no", "NotSupportedError");
+      }
+    }
+    const r = new AnswerRecorder({} as MediaStream, Picky as unknown as typeof MediaRecorder);
+    expect(used).toHaveLength(2);
+    expect((await r.stop()).size).toBe(3);
+    expect(r.issue).toBe("");
   });
 });

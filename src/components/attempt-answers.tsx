@@ -31,6 +31,15 @@ export function AttemptAnswers({ attempt, questions }: { attempt: Attempt; quest
     );
   return (
     <section className="mt-6 space-y-4">
+      {attempt.videoIssue && (
+        <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
+          <p className="font-semibold">Some video didn’t save</p>
+          <p className="mt-1 text-sm">{attempt.videoIssue}</p>
+          <p className="mt-2 text-sm">
+            Your ratings still count. Please send a screenshot of this to whoever set up the app, so it can be fixed.
+          </p>
+        </Card>
+      )}
       {questions.map((q, i) => (
         <Card key={i} className="p-5">
           <p className="font-semibold">
@@ -70,6 +79,15 @@ function VideoAnswers({ attempt, questions }: { attempt: Attempt; questions: [st
 
   return (
     <section className="mt-6 space-y-4">
+      {attempt.videoIssue && (
+        <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
+          <p className="font-semibold">Some video didn’t save</p>
+          <p className="mt-1 text-sm">{attempt.videoIssue}</p>
+          <p className="mt-2 text-sm">
+            Your ratings still count. Please send a screenshot of this to whoever set up the app, so it can be fixed.
+          </p>
+        </Card>
+      )}
       {questions.map((q, i) => {
         const rec = recs?.find((r) => r.question === i);
         return (
@@ -91,7 +109,9 @@ function VideoAnswers({ attempt, questions }: { attempt: Attempt; questions: [st
                 </div>
               </>
             ) : (
-              <p className="mt-2 text-ink-faint italic">No recording (answered out loud, or deleted).</p>
+              <p className="mt-2 text-ink-faint italic">
+                {attempt.videoIssue && attempt.mode === "video" ? "This video didn’t save." : "No recording (answered out loud, or deleted)."}
+              </p>
             )}
           </Card>
         );

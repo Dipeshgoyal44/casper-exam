@@ -111,7 +111,8 @@ export function TypedRunner({ onDone, ...p }: Common & { onDone: (answers: [stri
 
 // ---------------------------------------------------------------- video
 
-export type VideoAnswer = { question: number; blob: Blob; mimeType: string };
+/** One recorded answer. An empty blob comes with `issue` saying why. */
+export type VideoAnswer = { question: number; blob: Blob; mimeType: string; issue?: string };
 
 /**
  * Video response, like the real test: optional think time, then each question
@@ -132,7 +133,9 @@ export function VideoRunner({
     const cur = recorder.current;
     if (!cur) return;
     recorder.current = null;
-    results.current.push(cur.rec.stop().then((blob) => ({ question: cur.q, blob, mimeType: cur.rec.mimeType })));
+    results.current.push(
+      cur.rec.stop().then((blob) => ({ question: cur.q, blob, mimeType: cur.rec.mimeType, issue: blob.size ? undefined : cur.rec.issue })),
+    );
   };
 
   const timer = useTimer(phases, p.startAt, (phase, done) => {
@@ -141,14 +144,20 @@ export function VideoRunner({
       if (finished.current) return;
       finished.current = true;
       navigator.vibrate?.(200);
-      Promise.all(results.current).then((r) => onDone(r.filter((x) => x.blob.size > 0)));
+      Promise.all(results.current).then(onDone);
       return;
     }
     if (phase?.kind === "record" && stream) {
+      const q = phase.question ?? 0;
       try {
-        recorder.current = { q: phase.question ?? 0, rec: new AnswerRecorder(stream) };
-      } catch {
+        recorder.current = { q, rec: new AnswerRecorder(stream) };
+      } catch (e) {
         recorder.current = null;
+        const live = stream.getVideoTracks().some((t) => t.readyState === "live");
+        const issue = live
+          ? `recording couldn’t start (${(e as Error)?.name || "error"})`
+          : "the camera had switched off before recording started";
+        results.current.push(Promise.resolve({ question: q, blob: new Blob(), mimeType: "", issue }));
       }
     }
   });

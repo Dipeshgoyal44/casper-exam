@@ -78,6 +78,7 @@ export function stopStream(stream: MediaStream | null | undefined) {
  * stop() always settles: some phones (seen on iPhone Safari) never fire the
  * recorder's "stop" event, or the recorder fails silently. In those cases we
  * return whatever was captured, possibly nothing, instead of waiting forever.
+ * `issue` explains an empty recording, so the review can say what went wrong.
  */
 export class AnswerRecorder {
   private rec: MediaRecorder;
@@ -85,21 +86,39 @@ export class AnswerRecorder {
   readonly mimeType: string;
   private done: Promise<Blob>;
   private finish!: () => void;
+  private errorName = "";
+  private gotStopEvent = false;
 
   /** How long stop() waits for the browser before giving up. */
   static STOP_TIMEOUT_MS = 4000;
 
   constructor(stream: MediaStream, Rec: typeof MediaRecorder = MediaRecorder) {
     const type = pickMimeType((t) => Rec.isTypeSupported(t));
-    let rec: MediaRecorder;
-    try {
-      // ~1 Mbps keeps a 60s answer around 7–8 MB.
-      rec = new Rec(stream, type ? { mimeType: type, videoBitsPerSecond: 1_000_000 } : undefined);
-    } catch {
-      rec = new Rec(stream); // let the browser choose
+    // Try our preferred settings, then simpler ones, then let the browser choose.
+    const attempts: (MediaRecorderOptions | undefined)[] = type
+      ? [{ mimeType: type, videoBitsPerSecond: 1_000_000 }, { mimeType: type }, undefined]
+      : [undefined];
+    let rec: MediaRecorder | null = null;
+    let lastError: unknown = null;
+    for (const opts of attempts) {
+      try {
+        const r = new Rec(stream, opts);
+        this.wire(r);
+        try {
+          // Chunks every second, so a recording that ends badly keeps most of the answer.
+          r.start(1000);
+        } catch {
+          r.start();
+        }
+        rec = r;
+        break;
+      } catch (e) {
+        lastError = e;
+      }
     }
+    if (!rec) throw lastError ?? new Error("Couldn’t start recording");
     this.rec = rec;
-    this.mimeType = rec.mimeType || type || "video/webm";
+    this.mimeType = rec.mimeType || type || "video/mp4";
     let settled = false;
     this.done = new Promise((resolve) => {
       this.finish = () => {
@@ -108,13 +127,29 @@ export class AnswerRecorder {
         resolve(new Blob(this.chunks, { type: this.mimeType }));
       };
     });
-    rec.ondataavailable = (e) => {
+  }
+
+  private wire(r: MediaRecorder) {
+    r.ondataavailable = (e) => {
       if (e.data && e.data.size) this.chunks.push(e.data);
     };
-    rec.onstop = () => this.finish();
-    rec.onerror = () => this.finish();
-    // Chunks every second, so a recording that ends badly still keeps most of the answer.
-    rec.start(1000);
+    r.onstop = () => {
+      this.gotStopEvent = true;
+      this.finish?.();
+    };
+    r.onerror = (e) => {
+      const err = (e as Event & { error?: DOMException }).error;
+      this.errorName = err?.name || "error";
+      this.finish?.();
+    };
+  }
+
+  /** Why the recording came out empty, in plain words (empty string if it didn't). */
+  get issue(): string {
+    if (this.chunks.length) return "";
+    if (this.errorName) return `the recorder stopped with an error (${this.errorName})`;
+    if (!this.gotStopEvent) return "the phone never finished the recording";
+    return "the phone recorded no video data";
   }
 
   stop(): Promise<Blob> {
@@ -122,6 +157,11 @@ export class AnswerRecorder {
       // Already stopped (or never really started): let any last data event land, then finish.
       setTimeout(this.finish, 300);
     } else {
+      try {
+        this.rec.requestData?.(); // flush what's buffered, in case "stop" never fires
+      } catch {
+        /* not supported */
+      }
       try {
         this.rec.stop();
       } catch {

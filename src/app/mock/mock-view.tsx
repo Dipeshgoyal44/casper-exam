@@ -10,9 +10,10 @@ import { SessionShell } from "@/components/session-shell";
 import { Button, ButtonLink, Card, Chip, Eyebrow, LeafBurst, Spinner, cx } from "@/components/ui";
 import { CASPER, LAST_CHECKED } from "@/config/casper";
 import { ALL_SCENARIOS } from "@/content/scenarios";
-import { saveRecording, uid, type Attempt } from "@/lib/db";
+import { uid, type Attempt } from "@/lib/db";
 import { afterItem, pickMock, type MockItem } from "@/lib/mock";
 import { explainCameraError, startCamera, stopStream, type CameraError } from "@/lib/recorder";
+import { saveVideos } from "@/lib/save-videos";
 import { useApp } from "@/lib/store";
 import type { Phase } from "@/lib/timer";
 import { useTimer } from "@/lib/use-timer";
@@ -57,16 +58,7 @@ export function MockView() {
     const item = list[index];
     void (async () => {
       const id = uid();
-      const recordingIds: string[] = [];
-      for (const v of data.videos ?? []) {
-        const rid = uid();
-        try {
-          await saveRecording({ id: rid, attemptId: id, question: v.question, blob: v.blob, mimeType: v.mimeType, createdAt: Date.now() });
-          recordingIds.push(rid);
-        } catch {
-          // Storage full or blocked: keep the attempt, without this video.
-        }
-      }
+      const { recordingIds, issue: videoIssue } = await saveVideos(id, data.videos ?? []);
       const a: Attempt = {
         id,
         scenarioId: item.scenario.id,
@@ -74,6 +66,7 @@ export function MockView() {
         createdAt: startAt,
         answers: data.answers,
         recordingIds: item.kind === "video" ? recordingIds : undefined,
+        videoIssue,
         mockId,
       };
       await app.saveAttempt(a);

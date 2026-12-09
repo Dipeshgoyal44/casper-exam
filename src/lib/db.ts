@@ -48,17 +48,31 @@ export type Attempt = {
   mockId?: string;
   /** Feedback giver's notes (drive mode). */
   partnerNotes?: string;
+  /** Why a video answer didn't save, if it didn't. Shown on the review. */
+  videoIssue?: string;
   /** Optional AI feedback on typed answers. */
   aiFeedback?: AiFeedback;
 };
 
 export type Recording = { id: string; attemptId: string; question: number; blob: Blob; mimeType: string; createdAt: number };
 
+/**
+ * How a recording is kept in IndexedDB. Video is stored as raw bytes, not a
+ * Blob: Safari on iPhone can fail to store large Blobs in IndexedDB.
+ * Older recordings may still have `blob`.
+ */
+type StoredRecording = Omit<Recording, "blob"> & { blob?: Blob; data?: ArrayBuffer; size?: number };
+
+function fromStored(r: StoredRecording): Recording {
+  const blob = r.blob ?? new Blob(r.data ? [r.data] : [], { type: r.mimeType });
+  return { id: r.id, attemptId: r.attemptId, question: r.question, mimeType: r.mimeType, createdAt: r.createdAt, blob };
+}
+
 interface PawsDB extends DBSchema {
   kv: { key: string; value: unknown };
   attempts: { key: string; value: Attempt; indexes: { byScenario: string; byDate: number } };
   cards: { key: string; value: Card };
-  recordings: { key: string; value: Recording; indexes: { byAttempt: string } };
+  recordings: { key: string; value: StoredRecording; indexes: { byAttempt: string } };
 }
 
 const DB_NAME = "paws-and-think";
@@ -161,10 +175,24 @@ export async function saveCard(c: Card) {
 
 // ---- recordings (stay on device) ----
 export async function saveRecording(r: Recording) {
-  await (await db()).put("recordings", r);
+  // Read the bytes before opening the transaction: an await inside it would end it.
+  const data = await blobBytes(r.blob);
+  const { blob: _blob, ...rest } = r;
+  void _blob;
+  await (await db()).put("recordings", { ...rest, data, size: data.byteLength });
 }
-export async function recordingsFor(attemptId: string) {
-  return (await (await db()).getAllFromIndex("recordings", "byAttempt", attemptId)).sort((a, b) => a.question - b.question);
+export async function recordingsFor(attemptId: string): Promise<Recording[]> {
+  return (await (await db()).getAllFromIndex("recordings", "byAttempt", attemptId)).map(fromStored).sort((a, b) => a.question - b.question);
+}
+
+function blobBytes(b: Blob): Promise<ArrayBuffer> {
+  if (typeof b.arrayBuffer === "function") return b.arrayBuffer();
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result as ArrayBuffer);
+    fr.onerror = () => rej(fr.error);
+    fr.readAsArrayBuffer(b);
+  });
 }
 export async function deleteRecording(id: string) {
   await (await db()).delete("recordings", id);
@@ -173,7 +201,7 @@ export async function deleteRecording(id: string) {
 /** How many videos are stored and how much space they take. */
 export async function videoUsage(): Promise<{ count: number; bytes: number }> {
   const all = await (await db()).getAll("recordings");
-  return { count: all.length, bytes: all.reduce((n, r) => n + (Number(r.blob?.size) || 0), 0) };
+  return { count: all.length, bytes: all.reduce((n, r) => n + (Number(r.size ?? r.blob?.size) || 0), 0) };
 }
 
 /** Deletes every recording. Attempts, ratings and notes are kept. */

@@ -63,3 +63,42 @@ test("video without a camera: answer out loud with the same timings", async ({ p
   await expect(page.getByText("No camera: say your answer out loud")).toBeVisible();
   await expect(page.getByRole("status").getByText("Answer out loud")).toBeVisible({ timeout: 15_000 });
 });
+
+test("a recorder that never produces video (seen on iPhone) doesn't hang, and the review says why", async ({ page }) => {
+  // Replace MediaRecorder with one that starts but never delivers data or a stop event.
+  await page.addInitScript(() => {
+    class SilentRecorder extends EventTarget {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      mimeType = "video/mp4";
+      ondataavailable = null;
+      onstop = null;
+      onerror = null;
+      start() {
+        this.state = "recording";
+      }
+      requestData() {}
+      stop() {
+        this.state = "inactive";
+      }
+    }
+    (window as unknown as { MediaRecorder: unknown }).MediaRecorder = SilentRecorder;
+  });
+  await onboard(page);
+  await page.goto("/session/work-001?mode=video");
+  await page.getByRole("button", { name: "Turn on camera" }).click();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Finish, next question" }).click();
+  await expect(page.getByRole("status").getByText("Recording")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Finish answer" }).click();
+
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 20_000 });
+  const issue = page.getByTestId("video-issue");
+  await expect(issue).toContainText("Question 1: the phone never finished the recording.");
+  await expect(issue).toContainText("Question 2:");
+  await expect(page.getByText("This video didn’t save.").first()).toBeVisible();
+});

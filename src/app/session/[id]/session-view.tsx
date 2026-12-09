@@ -12,9 +12,10 @@ import { CASPER } from "@/config/casper";
 import { LESSON_BY_ASPECT } from "@/content/lessons";
 import { getScenario } from "@/content/scenarios";
 import { ASPECT_LABEL } from "@/content/types";
-import { saveRecording, uid } from "@/lib/db";
+import { uid } from "@/lib/db";
 import { explainCameraError, startCamera, stopStream, type CameraError } from "@/lib/recorder";
 import { focusAspect } from "@/lib/srs";
+import { saveVideos } from "@/lib/save-videos";
 import { useApp } from "@/lib/store";
 import { formatClock } from "@/lib/timer";
 
@@ -50,16 +51,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
     const id = uid();
     savedId.current = id;
     setStep("saving");
-    const recordingIds: string[] = [];
-    for (const v of data.videos ?? []) {
-      const rid = uid();
-      try {
-        await saveRecording({ id: rid, attemptId: id, question: v.question, blob: v.blob, mimeType: v.mimeType, createdAt: Date.now() });
-        recordingIds.push(rid);
-      } catch {
-        // Storage full or blocked: keep the attempt, without this video.
-      }
-    }
+    const { recordingIds, issue: videoIssue } = await saveVideos(id, data.videos ?? []);
     stopStream(stream);
     await saveAttempt({
       id,
@@ -68,6 +60,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
       createdAt: startAt || Date.now(),
       answers: data.answers,
       recordingIds: mode === "video" ? recordingIds : undefined,
+      videoIssue,
       redoOf,
     });
     setSavedAttempt(id);
