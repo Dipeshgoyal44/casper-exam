@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { cx } from "./ui";
 import { formatClock } from "@/lib/timer";
+import { useWakeLock } from "@/lib/use-wake-lock";
 
 export type ShellTimer = { remaining: number; total: number; done: boolean; low?: boolean };
 
@@ -23,6 +24,8 @@ export function SessionShell({
   footerNote?: ReactNode;
   children: ReactNode;
 }) {
+  // Every timed practice screen uses this shell: keep the phone awake on it.
+  useWakeLock();
   const pct = timer ? (timer.done ? 0 : (timer.remaining / Math.max(1, timer.total)) * 100) : 0;
   return (
     <div className="min-h-dvh flex flex-col">

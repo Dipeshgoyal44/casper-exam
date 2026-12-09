@@ -3,10 +3,10 @@ import { AnswerRecorder, formatBytes, pickMimeType } from "./recorder";
 
 describe("pickMimeType", () => {
   it("prefers MP4 when supported (iPhone Safari, newer Chrome)", () => {
-    expect(pickMimeType((t) => t.startsWith("video/mp4"))).toBe("video/mp4;codecs=avc1,mp4a");
+    expect(pickMimeType((t) => t.startsWith("video/mp4"))).toBe("video/mp4");
   });
-  it("falls back to plain MP4", () => {
-    expect(pickMimeType((t) => t === "video/mp4")).toBe("video/mp4");
+  it("uses the codec-specific MP4 type if plain MP4 isn't listed", () => {
+    expect(pickMimeType((t) => t === "video/mp4;codecs=avc1,mp4a")).toBe("video/mp4;codecs=avc1,mp4a");
   });
   it("falls back to WebM (older Android Chrome)", () => {
     expect(pickMimeType((t) => t.startsWith("video/webm"))).toBe("video/webm;codecs=vp9,opus");

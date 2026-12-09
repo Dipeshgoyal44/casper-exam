@@ -87,6 +87,8 @@ Tested here (automated):
 - **Progress charts:** weekly sessions, skill trend values and the table view.
 - **AI feedback:** off by default; key saved on device and kept out of backups; request contents; feedback shown, labelled and kept after saving the review; server error messages shown. The API is mocked in browser tests. The real route was checked for missing key, bad input, too-short answers and a rejected key (a real call to Anthropic returned “not authorised”, handled cleanly). Prompt building, output validation and rate limiting are unit tested.
 - **Interview bank and Know the profession:** notes saving, timed practice, follow-ups, practised marks; every explainer has https sources and a checked date; every model answer belongs to a real scenario.
+- **Phone robustness:** the screen is kept awake on every timed screen and in Drive & hike, and released afterwards; video recording always finishes, even if the phone never reports that it stopped; iPhone Safari users who haven’t installed the app get a dismissible Home Screen reminder; backup export uses the phone’s share sheet where available.
+- **Sweep:** every screen loaded in light and dark mode at 375 px wide, checking for console errors, content wider than the screen, unlabelled controls and small tap targets.
 - **Content:** 80+ scenarios, every setting and skill well covered, te ao Māori and rural situations included, every acted scene has dialogue.
 - **Offline:** after one visit, the app reloads and navigates with the network switched off (pages, fonts and scripts precached by the service worker).
 - **Screen sizes:** Pixel 7 and iPhone 15 viewports.
@@ -98,9 +100,18 @@ Not tested yet (please check on real devices):
 - **Camera recording on real phones:** tested with a simulated camera only. iPhone Safari records MP4 and Android Chrome records WebM; both need a real-device check (permission prompt, front camera, playback after reopening the app).
 - **Read-aloud voices:** uses the phone’s built-in voices (prefers NZ, then Australian, then British English). Voice quality and offline availability differ by phone; not testable here.
 - **Offline on real phones:** the service worker is tested in Chromium. On iPhone, install to the Home Screen and open the app once with signal before relying on it offline.
-- **Phone sleeping mid-timer:** timers catch up from the clock when the screen wakes (unit tested), but recording stops if the phone locks.
+- **Phone sleeping mid-timer:** the app asks the phone to keep the screen on (Screen Wake Lock: iPhone with iOS 16.4+, and in an installed app from iOS 18.4). On older phones, or in Low Power Mode, the screen can still lock, and recording stops if it does. Timers catch up when the screen wakes (unit tested).
+- **Backup export on iPhone:** uses the share sheet (Save to Files). Not tried on a real iPhone.
 - **A real AI feedback response:** no API key was available here, so the quality of the feedback and the real response time (Opus can take 20–40 seconds) still need checking with a real key.
 - **Screen readers:** semantic roles and labels are in place but haven’t been tried with VoiceOver/TalkBack.
+
+## Updates and the offline cache
+
+The app saves itself for offline use. After a new version is deployed, the first open shows the previous version while the new one downloads, and the next open uses it. To get an update straight away, open the app, close it fully, then open it again.
+
+## Not covered
+
+- **STAT.** Massey’s general pathway also uses STAT (a reasoning test run by ACER) in Stage One alongside Casper. The app links to ACER’s official material from Learn but has no STAT practice.
 
 ## Project layout
 

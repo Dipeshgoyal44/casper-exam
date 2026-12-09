@@ -131,7 +131,7 @@ export function AiSettingsSection() {
                       placeholder="sk-ant-…"
                       autoComplete="off"
                       spellCheck={false}
-                      className="flex-1 min-w-0 rounded-2xl border border-line bg-surface px-4 h-12 font-mono text-sm focus:outline-none focus:border-primary"
+                      className="flex-1 min-w-0 rounded-2xl border border-line bg-surface px-4 h-12 font-mono text-base focus:outline-none focus:border-primary"
                     />
                     <Button type="button" variant="secondary" onClick={() => setShow(!show)} aria-label={show ? "Hide key" : "Show key"}>
                       {show ? "Hide" : "Show"}

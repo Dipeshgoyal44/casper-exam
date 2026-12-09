@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InstallHint } from "@/components/install-hint";
 import { Pip } from "@/components/mascots";
 import { AspectIcon, Icon, Paw } from "@/components/icons";
 import { ButtonLink, Card, Chip, Eyebrow, Page, Spinner, cx } from "@/components/ui";
@@ -41,6 +42,8 @@ export default function Home() {
           </h1>
         </div>
       </header>
+
+      <InstallHint />
 
       <div className="grid grid-cols-2 gap-3">
         <Card className="p-4">

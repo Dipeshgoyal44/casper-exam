@@ -1,5 +1,6 @@
 "use client";
 
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AspectIcon, Icon } from "@/components/icons";
@@ -30,6 +31,7 @@ type Stage =
  * Player 0 is the person preparing (their ratings feed progress); roles swap each round.
  */
 export function DriveView() {
+  useWakeLock();
   const router = useRouter();
   const { ready, profile, settings, cards, stats, saveAttempt } = useApp();
   const [players, setPlayers] = useState<Players | null>(null);

@@ -5,7 +5,7 @@ import { AspectIcon, Icon } from "@/components/icons";
 import { Card, Eyebrow, Page } from "@/components/ui";
 import { GENERAL_TIPS, LESSONS } from "@/content/lessons";
 import { ASPECT_LABEL } from "@/content/types";
-import { CASPER } from "@/config/casper";
+import { CASPER, MASSEY } from "@/config/casper";
 import { useApp } from "@/lib/store";
 
 export default function Learn() {
@@ -33,7 +33,7 @@ export default function Learn() {
             {CASPER.totalMinutes.max} minutes total.
           </li>
         </ul>
-        <Link href="/about" className="mt-3 inline-flex items-center gap-1 text-primary font-semibold">
+        <Link href="/about" className="mt-2 inline-flex items-center gap-1 min-h-11 text-primary font-semibold">
           Sources and Massey details <Icon name="arrowRight" size={18} />
         </Link>
       </Card>
@@ -77,6 +77,23 @@ export default function Learn() {
           );
         })}
       </ul>
+
+      <Card className="mt-8 p-5 bg-accent-tint border-transparent" data-testid="stat-note">
+        <Eyebrow className="text-accent-ink">Don’t forget STAT</Eyebrow>
+        <p className="mt-2 text-accent-ink">
+          On Massey’s general pathway, Stage One is Casper <strong>and</strong> STAT (Special Tertiary Admissions Test), both usually in{" "}
+          {MASSEY.statUsualMonth}. STAT is a reasoning test (verbal and quantitative) run by ACER. This app doesn’t cover it, so use
+          ACER’s official preparation material.
+        </p>
+        <a
+          href="https://stat.acer.org/"
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-flex items-center gap-1 min-h-11 font-semibold text-accent-ink underline underline-offset-4"
+        >
+          STAT on ACER’s website <Icon name="external" size={16} />
+        </a>
+      </Card>
 
       <h2 className="mt-8 mb-3 text-2xl font-semibold">Good to know</h2>
       <Card className="p-5">

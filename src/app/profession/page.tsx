@@ -55,14 +55,14 @@ export default function ProfessionPage() {
                 <p className="mt-1">{e.inInterview}</p>
               </div>
               <p className="mt-4 text-sm font-semibold text-ink-soft">Sources</p>
-              <ul className="mt-1 space-y-1">
+              <ul className="mt-1">
                 {e.sources.map((s) => (
                   <li key={s.url}>
                     <a
                       href={s.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-primary font-semibold hover:underline"
+                      className="inline-flex items-center gap-1 min-h-10 text-sm text-primary font-semibold hover:underline"
                     >
                       {s.label} <Icon name="external" size={14} />
                     </a>

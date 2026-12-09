@@ -21,11 +21,24 @@ export default function SettingsPage() {
 
   const doExport = async () => {
     const data = await exportBackup();
+    const name = `paws-and-think-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const file = new File([blob], name, { type: "application/json" });
+    // On phones, the share sheet is the reliable way to save a file
+    // (downloads often do nothing in an app added to the iPhone Home Screen).
+    if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ files: [file], title: "Paws and Think backup" });
+        setMsg({ ok: true, text: "Backup ready. Save it to Files or send it to yourself. Videos aren’t included." });
+      } catch (e) {
+        if ((e as DOMException)?.name !== "AbortError") setMsg({ ok: false, text: "Couldn’t share the backup. Try again." });
+      }
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `paws-and-think-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMsg({ ok: true, text: "Backup downloaded. Videos stay on this device and aren’t included." });
@@ -54,7 +67,7 @@ export default function SettingsPage() {
             <input
               defaultValue={profile.name}
               onBlur={(e) => e.target.value.trim() && app.saveProfile({ ...profile, name: e.target.value.trim() })}
-              className="w-40 text-right bg-transparent outline-none focus:text-primary"
+              className="w-40 min-h-11 text-right bg-transparent outline-none focus:text-primary"
               aria-label="Name"
               maxLength={40}
             />
@@ -64,7 +77,7 @@ export default function SettingsPage() {
               type="date"
               value={profile.testDate ?? ""}
               onChange={(e) => app.saveProfile({ ...profile, testDate: e.target.value || null })}
-              className="bg-transparent text-right outline-none"
+              className="min-h-11 bg-transparent text-right outline-none"
               aria-label="Casper test date"
             />
           </Row>
@@ -72,7 +85,7 @@ export default function SettingsPage() {
             <select
               value={profile.daysPerWeek}
               onChange={(e) => app.saveProfile({ ...profile, daysPerWeek: Number(e.target.value) })}
-              className="bg-transparent text-right outline-none"
+              className="min-h-11 min-w-14 bg-transparent text-right outline-none"
               aria-label="Days per week"
             >
               {[1, 2, 3, 4, 5, 6, 7].map((d) => (
@@ -113,7 +126,7 @@ export default function SettingsPage() {
             <select
               value={settings.reflectionSeconds}
               onChange={(e) => setSetting("reflectionSeconds", Number(e.target.value))}
-              className="bg-transparent text-right outline-none"
+              className="min-h-11 min-w-14 bg-transparent text-right outline-none"
               aria-label="Thinking time"
             >
               {[0, 10, 20, 30].map((s) => (

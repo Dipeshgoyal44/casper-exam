@@ -6,9 +6,11 @@
  * and WebM otherwise. We pick the first type the browser supports.
  */
 
+// Plain "video/mp4" first: some iPhones report a codec-specific type as
+// supported but then fail to record with it.
 const PREFERRED_TYPES = [
-  "video/mp4;codecs=avc1,mp4a",
   "video/mp4",
+  "video/mp4;codecs=avc1,mp4a",
   "video/webm;codecs=vp9,opus",
   "video/webm;codecs=vp8,opus",
   "video/webm",

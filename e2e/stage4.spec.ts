@@ -127,3 +127,63 @@ test("know the profession: sourced explainers with a checked date", async ({ pag
   const links = page.getByRole("link", { name: /NZVA|MPI|VCNZ|Massey|Act/ });
   expect(await links.count()).toBeGreaterThan(8);
 });
+
+test.describe("iPhone Safari, not installed", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  });
+  test("home suggests adding to the Home Screen, and remembers a dismissal", async ({ page }) => {
+    await onboard(page);
+    await page.goto("/");
+    const hint = page.getByTestId("install-hint");
+    await expect(hint).toContainText("Add to Home Screen");
+    await hint.getByRole("button", { name: "Dismiss" }).click();
+    await expect(hint).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("countdown").or(page.getByText("Add your test date"))).toBeVisible();
+    await expect(page.getByTestId("install-hint")).toHaveCount(0);
+  });
+});
+
+test("no install hint on Android", async ({ page }, info) => {
+  test.skip(info.project.name !== "android-chrome", "The iPhone-size project uses an iPhone user agent.");
+  await onboard(page);
+  await page.goto("/");
+  await expect(page.getByText(/Ready for a wander|Nice work today/)).toBeVisible();
+  await expect(page.getByTestId("install-hint")).toHaveCount(0);
+});
+
+test("timed practice keeps the screen awake, and lets go afterwards", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __locks: { active: number; requested: number } };
+    w.__locks = { active: 0, requested: 0 };
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: async () => {
+          w.__locks.requested++;
+          w.__locks.active++;
+          const s = { released: false, release: async () => { if (!s.released) { s.released = true; w.__locks.active--; } } };
+          return s;
+        },
+      },
+    });
+  });
+  await onboard(page);
+  await page.goto("/session/vet-001");
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await expect(page.getByTestId("timer")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __locks: { active: number } }).__locks.active)).toBe(1);
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await page.getByLabel("Answer to question 1").fill("Listen first.");
+  await page.getByRole("button", { name: "I’m done" }).click();
+  await expect(page).toHaveURL(/\/review/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __locks: { active: number } }).__locks.active)).toBe(0);
+});
+
+test("Learn reminds about STAT", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/learn");
+  await expect(page.getByTestId("stat-note")).toContainText("STAT");
+  await expect(page.getByRole("link", { name: /STAT on ACER/ })).toHaveAttribute("href", "https://stat.acer.org/");
+});
