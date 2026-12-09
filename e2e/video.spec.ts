@@ -139,15 +139,17 @@ test("recorded answers are listed on Your videos, playable and linked from Setti
 });
 
 test("camera check records test clips and reports what happened", async ({ page }) => {
+  test.setTimeout(120_000);
   await onboard(page);
   await page.goto("/settings");
   await page.getByRole("link", { name: "Camera check" }).click();
   await page.getByRole("button", { name: "Start the check" }).click();
   const report = page.getByTestId("camera-report");
   await expect(report).toContainText("Camera: ok", { timeout: 10_000 });
-  await expect(report).toContainText("Done at", { timeout: 90_000 });
+  await expect(report).toContainText("Done at", { timeout: 110_000 });
   await expect(report).toContainText("— D · like practice");
   await expect(report).toContainText("— E · Finish tapped straight away");
+  await expect(report).toContainText("— F · previews swapped");
   await expect(report).toContainText(/result: [1-9]\d+ bytes\n/);
   await expect(report).toContainText("storage: ok");
 });

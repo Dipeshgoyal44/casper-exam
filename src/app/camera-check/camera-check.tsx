@@ -67,6 +67,7 @@ export function CameraCheck() {
     if (preview.current) preview.current.srcObject = null;
     await practiceLike(`— D · like practice (screen kept awake, camera idle ${IDLE_MS / 1000}s, then ${PRACTICE_CLIP_MS / 1000}s answer)`, IDLE_MS, PRACTICE_CLIP_MS);
     await practiceLike("— E · Finish tapped straight away (0.5s answer)", 3_000, 500);
+    await previewSwap();
     log(`Done at ${stamp()}.`);
     setRunning(false);
   }
@@ -113,6 +114,50 @@ export function CameraCheck() {
     log(`  result: ${blob.size} bytes${rec.issue ? ` (${rec.issue})` : ""}`);
     stream.getTracks().forEach((t) => t.stop());
     void lock?.release().catch(() => {});
+    if (preview.current) preview.current.srcObject = null;
+  }
+
+  /** F: practice swaps camera previews between screens. Do the same (dropping old ones without disconnecting), then record. */
+  async function previewSwap() {
+    log("— F · previews swapped like practice, then 5s answer");
+    const r = await startCamera();
+    if ("error" in r) {
+      log(`  camera: FAILED (${r.error})`);
+      return;
+    }
+    const stream = r.stream;
+    const v = stream.getVideoTracks()[0];
+    if (v) {
+      v.onmute = () => log(`  ${stamp()} camera muted`);
+      v.onunmute = () => log(`  ${stamp()} camera unmuted`);
+    }
+    const host = preview.current?.parentElement;
+    for (let i = 0; i < 3; i++) {
+      const el = document.createElement("video");
+      el.muted = true;
+      el.playsInline = true;
+      el.autoplay = true;
+      el.style.cssText = "width:1px;height:1px;opacity:0;position:fixed;bottom:0;left:0";
+      el.srcObject = stream;
+      host?.appendChild(el);
+      await sleep(1500);
+      el.remove(); // dropped without disconnecting, like the old practice screens
+    }
+    if (preview.current) preview.current.srcObject = stream;
+    log(`  ${stamp()} swapped 3 previews, camera ${v?.readyState}${v?.muted ? ", muted" : ""}`);
+    await sleep(3000);
+    let rec: AnswerRecorder;
+    try {
+      rec = new AnswerRecorder(stream, MediaRecorder, (s) => log(`  ${s}`));
+    } catch (e) {
+      log(`  start: FAILED (${(e as Error).name})`);
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    await sleep(5000);
+    const blob = await rec.stop();
+    log(`  result: ${blob.size} bytes${rec.issue ? ` (${rec.issue})` : ""}`);
+    stream.getTracks().forEach((t) => t.stop());
     if (preview.current) preview.current.srcObject = null;
   }
 
@@ -181,7 +226,7 @@ export function CameraCheck() {
       <Page>
         <h1 className="pt-2 text-4xl font-semibold">Camera check</h1>
         <p className="mt-2 text-ink-soft">
-          Records two short test clips, then two the way practice does, and shows what your phone does. It takes about a minute. Nothing is
+          Records two short test clips, then three the way practice does, and shows what your phone does. It takes about a minute. Nothing is
           kept. If video answers aren’t saving, run this and send a screenshot (or the copied report) to whoever set up the app.
         </p>
         <video ref={preview} autoPlay muted playsInline className="mt-5 w-full aspect-[4/3] rounded-2xl bg-black object-cover -scale-x-100" />

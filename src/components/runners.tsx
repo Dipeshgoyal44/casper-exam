@@ -271,7 +271,15 @@ export function VideoRunner({
 export function CameraPreview({ stream, recording, className }: { stream: MediaStream | null; recording?: boolean; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
+    const el = ref.current;
+    if (el && el.srcObject !== stream) el.srcObject = stream;
+    // Disconnect cleanly when this preview goes away: a dropped preview still tied to the camera can disturb it on iPhone.
+    return () => {
+      if (el) {
+        el.pause();
+        el.srcObject = null;
+      }
+    };
   }, [stream]);
   if (!stream) {
     return (
