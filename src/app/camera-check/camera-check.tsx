@@ -65,17 +65,27 @@ export function CameraCheck() {
     }
     stream.getTracks().forEach((t) => t.stop());
     if (preview.current) preview.current.srcObject = null;
-    await practiceLike();
+    await practiceLike(`— D · like practice (screen kept awake, camera idle ${IDLE_MS / 1000}s, then ${PRACTICE_CLIP_MS / 1000}s answer)`, IDLE_MS, PRACTICE_CLIP_MS);
+    await practiceLike("— E · Finish tapped straight away (0.5s answer)", 3_000, 500);
     log(`Done at ${stamp()}.`);
     setRunning(false);
   }
 
   /** D: exactly how practice records: the app’s camera call, an idle wait while “reading”, then the app’s recorder. */
-  async function practiceLike() {
-    log(`— D · like practice (camera idle ${IDLE_MS / 1000}s, then ${PRACTICE_CLIP_MS / 1000}s answer)`);
+  async function practiceLike(label: string, idleMs: number, clipMs: number) {
+    log(label);
+    // Practice keeps the screen awake, so do the same here.
+    let lock: WakeLockSentinel | null = null;
+    try {
+      lock = (await navigator.wakeLock?.request("screen")) ?? null;
+      log(`  keep-awake ${lock ? "on" : "unsupported"}`);
+    } catch (e) {
+      log(`  keep-awake failed (${(e as Error).name})`);
+    }
     const r = await startCamera();
     if ("error" in r) {
       log(`  camera: FAILED (${r.error})`);
+      void lock?.release();
       return;
     }
     const stream = r.stream;
@@ -87,7 +97,7 @@ export function CameraCheck() {
     }
     if (preview.current) preview.current.srcObject = stream;
     log(`  ${stamp()} camera on, waiting like the reading time`);
-    await sleep(IDLE_MS);
+    await sleep(idleMs);
     log(`  ${stamp()} camera ${v?.readyState}${v?.muted ? ", muted" : ""}`);
     let rec: AnswerRecorder;
     try {
@@ -95,12 +105,14 @@ export function CameraCheck() {
     } catch (e) {
       log(`  start: FAILED (${(e as Error).name})`);
       stream.getTracks().forEach((t) => t.stop());
+      void lock?.release();
       return;
     }
-    await sleep(PRACTICE_CLIP_MS);
+    await sleep(clipMs);
     const blob = await rec.stop();
     log(`  result: ${blob.size} bytes${rec.issue ? ` (${rec.issue})` : ""}`);
     stream.getTracks().forEach((t) => t.stop());
+    void lock?.release().catch(() => {});
     if (preview.current) preview.current.srcObject = null;
   }
 
@@ -169,7 +181,7 @@ export function CameraCheck() {
       <Page>
         <h1 className="pt-2 text-4xl font-semibold">Camera check</h1>
         <p className="mt-2 text-ink-soft">
-          Records two short test clips, then one the way practice does, and shows what your phone does. It takes about a minute. Nothing is
+          Records two short test clips, then two the way practice does, and shows what your phone does. It takes about a minute. Nothing is
           kept. If video answers aren’t saving, run this and send a screenshot (or the copied report) to whoever set up the app.
         </p>
         <video ref={preview} autoPlay muted playsInline className="mt-5 w-full aspect-[4/3] rounded-2xl bg-black object-cover -scale-x-100" />

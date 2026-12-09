@@ -31,6 +31,7 @@ describe("formatBytes", () => {
 describe("AnswerRecorder", () => {
   beforeEach(() => {
     AnswerRecorder.MIN_RECORD_MS = 0;
+    AnswerRecorder.FIRST_DATA_MAX_MS = 0;
   });
   class FakeRec {
     static isTypeSupported = () => true;
@@ -123,5 +124,35 @@ describe("AnswerRecorder", () => {
     const blob = await r.stop();
     expect(stoppedAt - t).toBeGreaterThanOrEqual(75);
     expect(blob.size).toBe(3);
+  });
+
+  it("after an early Finish, waits for the phone's first video before stopping", async () => {
+    AnswerRecorder.FIRST_DATA_MAX_MS = 1_000;
+    let stopped = false;
+    class Late {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      mimeType = "video/mp4";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onstart = null;
+      onerror = null;
+      start() {
+        this.state = "recording";
+        // Like iPhone in practice: the first piece of video comes late.
+        setTimeout(() => this.ondataavailable?.({ data: new Blob(["first"]) }), 120);
+      }
+      stop() {
+        stopped = true;
+        this.state = "inactive";
+        this.onstop?.();
+      }
+    }
+    const r = new AnswerRecorder(fakeStream, Late as unknown as typeof MediaRecorder);
+    const p = r.stop();
+    await new Promise((res) => setTimeout(res, 60));
+    expect(stopped).toBe(false); // still waiting for video
+    expect((await p).size).toBe(5);
+    expect(stopped).toBe(true);
   });
 });

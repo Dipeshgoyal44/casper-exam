@@ -104,6 +104,9 @@ export class AnswerRecorder {
    * An early "Finish" tap keeps recording in the background until this point.
    */
   static MIN_RECORD_MS = 3_000;
+  /** After an early Finish, how long to keep waiting for the phone's first piece of video before stopping anyway. */
+  static FIRST_DATA_MAX_MS = 10_000;
+  private onFirstData?: () => void;
   /** If nothing has started after this long, start a fresh recorder (seen stalling on iPhone). */
   static START_WATCHDOG_MS = 5_000;
 
@@ -183,7 +186,12 @@ export class AnswerRecorder {
   private wire(r: MediaRecorder) {
     r.ondataavailable = (e) => {
       this.log(`data ${e.data?.size ?? 0} bytes`);
-      if (e.data && e.data.size) this.chunks.push(e.data);
+      if (e.data && e.data.size) {
+        this.chunks.push(e.data);
+        const go = this.onFirstData;
+        this.onFirstData = undefined;
+        go?.();
+      }
     };
     r.onstart = () => {
       this.log("start event");
@@ -225,12 +233,41 @@ export class AnswerRecorder {
     if (this.stopping) return this.done;
     this.stopping = true;
     clearTimeout(this.watchdog);
-    const wait = Math.max(0, AnswerRecorder.MIN_RECORD_MS - (Date.now() - this.t0));
-    if (wait > 0 && this.rec.state !== "inactive") {
-      this.log(`finish tapped early: recording ${(wait / 1000).toFixed(1)}s more so the phone can save it`);
-      setTimeout(() => this.stopNow(), wait);
-    } else {
+    if (this.rec.state === "inactive") {
       this.stopNow();
+      return this.done;
+    }
+    const elapsed = Date.now() - this.t0;
+    const minWait = Math.max(0, AnswerRecorder.MIN_RECORD_MS - elapsed);
+    // Stop once the minimum has passed AND the phone has handed over some video (or we've waited long enough).
+    let minDone = minWait === 0;
+    let dataDone = this.chunks.length > 0;
+    let stopped = false;
+    const maybeStop = () => {
+      if (stopped || !minDone || !dataDone) return;
+      stopped = true;
+      this.stopNow();
+    };
+    if (minDone && dataDone) {
+      maybeStop();
+      return this.done;
+    }
+    this.log(`finish tapped early: still recording until the phone has saved some video`);
+    if (!minDone)
+      setTimeout(() => {
+        minDone = true;
+        maybeStop();
+      }, minWait);
+    if (!dataDone) {
+      this.onFirstData = () => {
+        dataDone = true;
+        maybeStop();
+      };
+      setTimeout(() => {
+        if (!dataDone) this.log(`no video from the phone after ${AnswerRecorder.FIRST_DATA_MAX_MS / 1000}s: stopping anyway`);
+        dataDone = minDone = true;
+        maybeStop();
+      }, Math.max(minWait, AnswerRecorder.FIRST_DATA_MAX_MS - elapsed));
     }
     return this.done;
   }

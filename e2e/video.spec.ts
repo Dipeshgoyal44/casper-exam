@@ -65,6 +65,7 @@ test("video without a camera: answer out loud with the same timings", async ({ p
 });
 
 test("a recorder that never produces video (seen on iPhone) doesn't hang, and the review says why", async ({ page }) => {
+  test.setTimeout(90_000);
   // Replace MediaRecorder with one that starts but never delivers data or a stop event.
   await page.addInitScript(() => {
     class SilentRecorder extends EventTarget {
@@ -144,14 +145,15 @@ test("camera check records test clips and reports what happened", async ({ page 
   await page.getByRole("button", { name: "Start the check" }).click();
   const report = page.getByTestId("camera-report");
   await expect(report).toContainText("Camera: ok", { timeout: 10_000 });
-  await expect(report).toContainText("Done at", { timeout: 60_000 });
+  await expect(report).toContainText("Done at", { timeout: 90_000 });
   await expect(report).toContainText("— D · like practice");
+  await expect(report).toContainText("— E · Finish tapped straight away");
   await expect(report).toContainText(/result: [1-9]\d+ bytes\n/);
   await expect(report).toContainText("storage: ok");
 });
 
-test("tapping Finish straight away still saves the video (iPhone needs ~2s before it can stop)", async ({ page }) => {
-  // Like her iPhone: stopped within 2 seconds, it never delivers data or a stop event.
+test("tapping Finish straight away still saves the video (iPhone can be slow to send its first video)", async ({ page }) => {
+  // Like her iPhone in practice: the first video comes 4s in, and stopped before that it never finishes.
   await page.addInitScript(() => {
     class SlowStartRecorder {
       static isTypeSupported() {
@@ -160,6 +162,8 @@ test("tapping Finish straight away still saves the video (iPhone needs ~2s befor
       state = "inactive";
       mimeType = "video/mp4";
       startedAt = 0;
+      tick: ReturnType<typeof setInterval> | undefined;
+      gotData = false;
       ondataavailable: ((e: { data: Blob }) => void) | null = null;
       onstart: (() => void) | null = null;
       onstop: (() => void) | null = null;
@@ -168,11 +172,18 @@ test("tapping Finish straight away still saves the video (iPhone needs ~2s befor
         this.state = "recording";
         this.startedAt = Date.now();
         setTimeout(() => this.onstart?.(), 0);
+        setTimeout(() => {
+          this.tick = setInterval(() => {
+            this.gotData = true;
+            this.ondataavailable?.({ data: new Blob([new Uint8Array(3000)], { type: "video/mp4" }) });
+          }, 1000);
+        }, 3000);
       }
       requestData() {}
       stop() {
         this.state = "inactive";
-        if (Date.now() - this.startedAt < 2000) return;
+        clearInterval(this.tick);
+        if (!this.gotData) return;
         this.ondataavailable?.({ data: new Blob([new Uint8Array(5000)], { type: "video/mp4" }) });
         this.onstop?.();
       }
