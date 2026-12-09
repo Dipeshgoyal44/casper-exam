@@ -130,7 +130,8 @@ function BlobVideo({ blob }: { blob: Blob }) {
 function VideoIssue({ attempt }: { attempt: Attempt }) {
   const [copied, setCopied] = useState(false);
   const log = attempt.videoLog ?? [];
-  const report = [`Video problem: ${attempt.videoIssue}`, `Device: ${typeof navigator !== "undefined" ? navigator.userAgent : ""}`, ...log].join("\n");
+  const report = [`Video problem: ${attempt.videoIssue}`, `Device: ${typeof navigator !== "undefined" ? navigator.userAgent : ""}`,
+    `Installed app: ${typeof window !== "undefined" && matchMedia("(display-mode: standalone)").matches ? "yes" : "no (browser tab)"}`, ...log].join("\n");
   return (
     <Card className="p-4 bg-accent-tint border-transparent text-accent-ink" data-testid="video-issue">
       <p className="font-semibold">Some video didn’t save</p>
