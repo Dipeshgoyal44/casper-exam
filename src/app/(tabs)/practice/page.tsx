@@ -12,12 +12,13 @@ import { useApp } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
 import { formatClock } from "@/lib/timer";
 
-const MODES: { title: string; sub: string; icon: IconName; ready: boolean }[] = [
-  { title: "Typed response", sub: `${formatClock(CASPER.typed.secondsPerScenario)} for two questions`, icon: "practice", ready: true },
-  { title: "Video response", sub: `${CASPER.video.secondsPerQuestion}s per question, recorded`, icon: "play", ready: false },
-  { title: "Full mock", sub: `${CASPER.video.scenarios + CASPER.typed.scenarios} scenarios with breaks`, icon: "clock", ready: false },
-  { title: "Drive & hike", sub: "Hands-free, two players", icon: "drive", ready: false },
-  { title: "MMI stations", sub: `${MMI.stations} × ${MMI.secondsPerStation / 60} min with follow-ups`, icon: "communication", ready: false },
+type ModeDef = { title: string; sub: string; icon: IconName; href: ((nextId: string) => string) | null };
+const MODES: ModeDef[] = [
+  { title: "Typed response", sub: `${formatClock(CASPER.typed.secondsPerScenario)} for two questions`, icon: "practice", href: (id) => `/session/${id}` },
+  { title: "Video response", sub: `${CASPER.video.secondsPerQuestion}s per question, recorded`, icon: "play", href: (id) => `/session/${id}?mode=video` },
+  { title: "Full mock", sub: `${CASPER.video.scenarios + CASPER.typed.scenarios} scenarios with breaks`, icon: "clock", href: () => "/mock" },
+  { title: "Drive & hike", sub: "Offline, read aloud, two players", icon: "drive", href: () => "/drive" },
+  { title: "MMI stations", sub: `${MMI.stations} × ${MMI.secondsPerStation / 60} min with follow-ups`, icon: "communication", href: null },
 ];
 
 export default function Practice() {
@@ -51,14 +52,25 @@ export default function Practice() {
 
       <h2 className="mt-8 text-2xl font-semibold">Modes</h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        {MODES.map((m) => (
-          <Card key={m.title} className={cx("p-4", !m.ready && "opacity-60")} aria-disabled={!m.ready}>
-            <Icon name={m.icon} className="text-primary" />
-            <p className="mt-3 font-semibold leading-tight">{m.title}</p>
-            <p className="text-sm text-ink-soft leading-snug mt-0.5">{m.sub}</p>
-            {!m.ready && <Chip className="mt-2 !text-xs">Coming next</Chip>}
-          </Card>
-        ))}
+        {MODES.map((m) => {
+          const body = (
+            <Card className={cx("p-4 h-full transition-colors", m.href ? "hover:border-ink-faint" : "opacity-60")}>
+              <Icon name={m.icon} className="text-primary" />
+              <p className="mt-3 font-semibold leading-tight">{m.title}</p>
+              <p className="text-sm text-ink-soft leading-snug mt-0.5">{m.sub}</p>
+              {!m.href && <Chip className="mt-2 text-xs">Coming next</Chip>}
+            </Card>
+          );
+          return m.href && next ? (
+            <Link key={m.title} href={m.href(next.id)}>
+              {body}
+            </Link>
+          ) : (
+            <div key={m.title} aria-disabled>
+              {body}
+            </div>
+          );
+        })}
       </div>
 
       <h2 className="mt-8 text-2xl font-semibold">All scenarios</h2>

@@ -16,7 +16,7 @@ export type Phase = {
   label: string;
 };
 
-export type Mode = "typed" | "video" | "mmi";
+export type Mode = "typed" | "video" | "mmi" | "drive";
 
 export type TimingOverrides = Partial<{ reflectionSeconds: number; mmiReadingSeconds: number }>;
 
@@ -37,6 +37,19 @@ export function buildPhases(mode: Mode, o: TimingOverrides = {}): Phase[] {
       );
     }
     return phases;
+  }
+  if (mode === "drive") {
+    // Spoken answers with video-section timing, no camera countdown.
+    return [
+      { kind: "reflect", seconds: reflect, skippable: true, label: "Think it over" },
+      ...[0, 1].map((q) => ({
+        kind: "answer" as const,
+        seconds: CASPER.video.secondsPerQuestion,
+        question: q,
+        skippable: true,
+        label: `Answer question ${q + 1}`,
+      })),
+    ];
   }
   return [
     { kind: "read", seconds: o.mmiReadingSeconds ?? MMI.readingSecondsDefault, skippable: true, label: "Read and plan" },

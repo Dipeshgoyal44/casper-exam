@@ -12,11 +12,11 @@ A calm, friendly practice app for the **Casper** test and **MMI**, built for a f
 
 | Stage | What | State |
 | --- | --- | --- |
-| 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | **Done** |
-| 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with breaks, drive & hike mode (offline, big buttons, read-aloud, two players), offline service worker | Next |
+| 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | Done |
+| 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with optional breaks, drive & hike mode (offline, big buttons, read-aloud, two players, roles swap), offline service worker, delete-all-videos with storage readout | Done |
 | 3 · Extras | MMI stations with follow-ups, progress charts, 80+ scenarios, optional AI feedback (only if approved) | Later |
 
-Content so far: 10 sample scenarios (`docs/review/sample-scenarios.md`), 9 lessons.
+Content so far: 31 original scenarios (`docs/review/sample-scenarios.md` has the first 10), 9 lessons.
 
 ## Run it
 
@@ -33,7 +33,7 @@ Checks:
 npm run lint
 npm run typecheck    # generates Next route types, then tsc
 npm test             # unit tests (timer, spaced repetition, streaks, storage, backup)
-npm run build
+npm run build        # also writes public/sw.js (the offline service worker)
 npx playwright test --trace off   # end-to-end, needs a build first
 ```
 
@@ -65,14 +65,20 @@ Tested here (automated):
 
 - **Timers:** unit tests against official values (30 s reflection, 3:30 typed, 10 s countdown + 60 s per video answer, 8 min MMI), drift-free phase changes, catch-up after the phone sleeps, pause/resume, skip rules. End-to-end tests drive a full typed session with a fake clock and check the clock reads 0:30 → 3:30 → 0:01 → locked, then auto-saves.
 - **Flows:** onboarding, today’s session, review, streak, redo and compare, dark mode persistence, backup export, sources page, Back-navigation never double-saving.
+- **Video:** record → replay → delete with Chromium’s fake camera; the no-camera “answer out loud” path; delete all videos in Settings.
+- **Full mock:** 4 video + 7 typed in order, 10-minute and 5-minute optional breaks (skip and run-out), summary.
+- **Drive & hike:** names, roles swapping each round, feedback ratings saved only for the person preparing.
+- **Offline:** after one visit, the app reloads and navigates with the network switched off (pages, fonts and scripts precached by the service worker).
 - **Screen sizes:** Pixel 7 and iPhone 15 viewports.
 - **Contrast:** all colour pairs checked against WCAG AA in light and dark.
 
 Not tested yet (please check on real devices):
 
 - **Real iPhone Safari and real Android Chrome.** The “iPhone” test run uses Chromium at iPhone size, not WebKit (WebKit isn’t available in this build environment).
-- **Camera recording:** arrives in Stage 2; will need checking on a real iPhone and Android phone.
-- **Offline mode:** the service worker arrives in Stage 2. Stage 1 needs a connection for the first load.
+- **Camera recording on real phones:** tested with a simulated camera only. iPhone Safari records MP4 and Android Chrome records WebM; both need a real-device check (permission prompt, front camera, playback after reopening the app).
+- **Read-aloud voices:** uses the phone’s built-in voices (prefers NZ, then Australian, then British English). Voice quality and offline availability differ by phone; not testable here.
+- **Offline on real phones:** the service worker is tested in Chromium. On iPhone, install to the Home Screen and open the app once with signal before relying on it offline.
+- **Phone sleeping mid-timer:** timers catch up from the clock when the screen wakes (unit tested), but recording stops if the phone locks.
 - **Screen readers:** semantic roles and labels are in place but haven’t been tried with VoiceOver/TalkBack.
 
 ## Project layout

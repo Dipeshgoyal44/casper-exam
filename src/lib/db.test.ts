@@ -68,4 +68,19 @@ describe("backup", () => {
     expect(() => parseBackup('{"app":"paws-and-think","version":99,"attempts":[],"cards":[]}')).toThrow(/newer version/);
     expect(() => parseBackup("not json")).toThrow();
   });
+
+  it("deletes all videos but keeps the attempts", async () => {
+    const { saveRecording, videoUsage, deleteAllRecordings, getAttempt } = await import("./db");
+    await saveAttempt({ id: "v1", scenarioId: "vet-001", mode: "video", createdAt: 1, recordingIds: ["r1", "r2"], ratings: { empathy: 4 } });
+    for (const [id, q] of [["r1", 0], ["r2", 1]] as const)
+      await saveRecording({ id, attemptId: "v1", question: q, blob: new Blob(["x".repeat(100)]), mimeType: "video/webm", createdAt: 1 });
+    // (fake-indexeddb doesn't keep Blob sizes, so only the count is checked here.)
+    expect((await videoUsage()).count).toBe(2);
+    await deleteAllRecordings();
+    expect(await videoUsage()).toEqual({ count: 0, bytes: 0 });
+    const a = await getAttempt("v1");
+    expect(a?.recordingIds).toEqual([]);
+    expect(a?.ratings).toEqual({ empathy: 4 });
+  });
 });
+

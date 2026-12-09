@@ -1,22 +1,26 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AspectIcon, Icon } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { AspectIcon } from "@/components/icons";
 import { Pip } from "@/components/mascots";
-import { MadeUpNote, ScenarioMeta, ScenarioPrompt } from "@/components/scenario";
+import { CameraPreview, TypedRunner, VideoRunner, type VideoAnswer } from "@/components/runners";
+import { MadeUpNote, ScenarioMeta } from "@/components/scenario";
+import { SessionShell } from "@/components/session-shell";
 import { Button, ButtonLink, Card, Eyebrow, cx } from "@/components/ui";
 import { CASPER } from "@/config/casper";
 import { LESSON_BY_ASPECT } from "@/content/lessons";
 import { getScenario } from "@/content/scenarios";
 import { ASPECT_LABEL } from "@/content/types";
-import { uid } from "@/lib/db";
+import { saveRecording, uid } from "@/lib/db";
+import { explainCameraError, startCamera, stopStream, type CameraError } from "@/lib/recorder";
 import { focusAspect } from "@/lib/srs";
 import { useApp } from "@/lib/store";
-import { buildPhases, formatClock } from "@/lib/timer";
-import { useTimer } from "@/lib/use-timer";
+import { formatClock } from "@/lib/timer";
 
-type Step = "tip" | "brief" | "timed" | "saving";
+type Step = "tip" | "brief" | "run" | "saving";
+type Mode = "typed" | "video";
+type Camera = { state: "off" } | { state: "starting" } | { state: "on"; stream: MediaStream } | { state: "error"; error: CameraError } | { state: "aloud" };
 
 export function SessionView({ scenarioId }: { scenarioId: string }) {
   const scenario = getScenario(scenarioId)!;
@@ -27,113 +31,126 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
   const { settings, stats, saveAttempt } = useApp();
 
   const [step, setStep] = useState<Step>(today ? "tip" : "brief");
-  const [answers, setAnswers] = useState<[string, string]>(["", ""]);
-  const answersRef = useRef(answers);
-  const startedAt = useRef(0);
-
-  const phases = useMemo(() => buildPhases("typed", { reflectionSeconds: settings.reflectionSeconds }), [settings.reflectionSeconds]);
-  // Saved attempt id. Guards against saving twice if this page is restored by Back.
+  const [mode, setMode] = useState<Mode>(params.get("mode") === "video" ? "video" : "typed");
+  const [camera, setCamera] = useState<Camera>({ state: "off" });
+  const [startAt, setStartAt] = useState(0);
   const savedId = useRef<string | null>(null);
   const [savedAttempt, setSavedAttempt] = useState<string | null>(null);
-  const finish = async () => {
+
+  const stream = camera.state === "on" ? camera.stream : null;
+  // Turn the camera off when leaving.
+  useEffect(() => () => stopStream(stream), [stream]);
+
+  const close = () => {
+    if (step !== "run" || confirm("Leave this scenario? Your answers won’t be saved.")) router.back();
+  };
+
+  const save = async (data: { answers?: [string, string]; videos?: VideoAnswer[] }) => {
     if (savedId.current) return;
     const id = uid();
     savedId.current = id;
     setStep("saving");
+    const recordingIds: string[] = [];
+    for (const v of data.videos ?? []) {
+      const rid = uid();
+      await saveRecording({ id: rid, attemptId: id, question: v.question, blob: v.blob, mimeType: v.mimeType, createdAt: Date.now() });
+      recordingIds.push(rid);
+    }
+    stopStream(stream);
     await saveAttempt({
       id,
       scenarioId,
-      mode: "typed",
-      createdAt: startedAt.current || Date.now(),
-      answers: answersRef.current,
+      mode,
+      createdAt: startAt || Date.now(),
+      answers: data.answers,
+      recordingIds: mode === "video" ? recordingIds : undefined,
       redoOf,
     });
     setSavedAttempt(id);
     router.replace(`/review?attempt=${id}${today ? "&today=1" : ""}`);
   };
-  const timer = useTimer(phases, (_p, done) => {
-    if (done) {
-      if (navigator.vibrate) navigator.vibrate(200);
-      setTimeout(finish, 1200);
-    }
-  });
 
-  // Warn before leaving mid-answer.
-  useEffect(() => {
-    if (step !== "timed") return;
-    const h = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [step]);
+  if (step === "run") {
+    const common = {
+      scenario,
+      title: scenario.title,
+      reflectionSeconds: settings.reflectionSeconds,
+      startAt,
+      onClose: close,
+      allowPause: true,
+    };
+    return mode === "typed" ? (
+      <TypedRunner {...common} onDone={(answers) => save({ answers })} />
+    ) : (
+      <VideoRunner {...common} stream={stream} onDone={(videos) => save({ videos })} />
+    );
+  }
 
   const focus = focusAspect(stats);
-  const answering = timer.phase?.kind === "answer" || timer.done;
-  const low = answering && !timer.done && timer.remaining <= 30;
-  const total = timer.phase?.seconds ?? 1;
-  const pct = timer.done ? 0 : (timer.remaining / total) * 100;
+  const ready = mode === "typed" || camera.state === "on" || camera.state === "aloud";
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <header className="sticky top-0 z-20 bg-bg/90 backdrop-blur-md pt-[env(safe-area-inset-top)] border-b border-line">
-        <div className="mx-auto max-w-xl flex items-center gap-2 px-3 h-14">
-          <button
+    <SessionShell
+      title={scenario.title}
+      onClose={close}
+      footer={
+        step === "tip" ? (
+          <Button size="lg" onClick={() => setStep("brief")} iconRight="arrowRight">
+            Got it
+          </Button>
+        ) : step === "brief" ? (
+          <Button
+            size="lg"
+            icon="play"
+            disabled={!ready}
             onClick={() => {
-              if (step !== "timed" || confirm("Leave this scenario? Your answers won’t be saved.")) router.back();
+              setStartAt(Date.now());
+              setStep("run");
             }}
-            className="size-11 grid place-items-center rounded-full hover:bg-surface-2"
-            aria-label="Close"
           >
-            <Icon name="close" />
-          </button>
-          <p className="flex-1 font-semibold truncate">{scenario.title}</p>
-          {step === "timed" && (
-            <div
-              className={cx(
-                "flex items-center gap-2 rounded-full px-3 h-10 font-semibold tabular-nums transition-colors",
-                low ? "bg-accent-tint text-accent-ink" : "bg-surface-2",
-              )}
-              role="timer"
-              aria-live="off"
-              data-testid="timer"
-            >
-              <Icon name="clock" size={18} />
-              {timer.done ? "0:00" : formatClock(timer.remaining)}
-            </div>
-          )}
+            Start the clock
+          </Button>
+        ) : undefined
+      }
+    >
+      {step === "tip" && (
+        <div className="pt-8 anim-rise">
+          <Pip size={88} mood="think" className="anim-bob" />
+          <Eyebrow className="mt-6">Step 1 of 3 · Quick tip</Eyebrow>
+          <h1 className="mt-1 text-3xl font-semibold flex items-center gap-3">
+            <AspectIcon aspect={focus} className="text-primary" size={28} />
+            {ASPECT_LABEL[focus]}
+          </h1>
+          <p className="mt-4 text-xl leading-relaxed">{LESSON_BY_ASPECT[focus].quickTip}</p>
+          <p className="mt-6 text-ink-soft">Keep it in mind for the next scenario.</p>
         </div>
-        {step === "timed" && (
-          <div className="h-1 bg-surface-2">
-            <div
-              className={cx("h-full transition-[width] duration-300 ease-linear", low ? "bg-accent" : "bg-primary")}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        )}
-      </header>
+      )}
 
-      <main className="mx-auto max-w-xl w-full flex-1 px-5 pb-36">
-        {step === "tip" && (
-          <div className="pt-8 anim-rise">
-            <Pip size={88} mood="think" className="anim-bob" />
-            <Eyebrow className="mt-6">Step 1 of 3 · Quick tip</Eyebrow>
-            <h1 className="mt-1 text-3xl font-semibold flex items-center gap-3">
-              <AspectIcon aspect={focus} className="text-primary" size={28} />
-              {ASPECT_LABEL[focus]}
-            </h1>
-            <p className="mt-4 text-xl leading-relaxed">{LESSON_BY_ASPECT[focus].quickTip}</p>
-            <p className="mt-6 text-ink-soft">Keep it in mind for the next scenario.</p>
+      {step === "brief" && (
+        <div className="pt-6 anim-rise">
+          {today && <Eyebrow>Step 2 of 3 · Scenario</Eyebrow>}
+          <h1 className="mt-1 text-3xl font-semibold">{scenario.title}</h1>
+          <div className="mt-3">
+            <ScenarioMeta scenario={scenario} />
           </div>
-        )}
 
-        {step === "brief" && (
-          <div className="pt-6 anim-rise">
-            {today && <Eyebrow>Step 2 of 3 · Typed scenario</Eyebrow>}
-            <h1 className="mt-1 text-3xl font-semibold">{scenario.title}</h1>
-            <div className="mt-3">
-              <ScenarioMeta scenario={scenario} />
-            </div>
-            <Card className="mt-6 p-5">
-              <Eyebrow>How this works</Eyebrow>
+          <div className="mt-6 grid grid-cols-2 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Response type">
+            {(["typed", "video"] as const).map((m) => (
+              <button
+                key={m}
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => setMode(m)}
+                className={cx("h-11 rounded-full font-semibold", mode === m ? "bg-surface shadow-soft" : "text-ink-soft")}
+              >
+                {m === "typed" ? "Typed" : "Video"}
+              </button>
+            ))}
+          </div>
+
+          <Card className="mt-4 p-5">
+            <Eyebrow>How this works</Eyebrow>
+            {mode === "typed" ? (
               <ul className="mt-2 space-y-1.5 text-ink-soft">
                 <li>• {settings.reflectionSeconds} seconds to read and think (skip if you’re ready).</li>
                 <li>
@@ -142,113 +159,71 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
                 </li>
                 <li>• Typos don’t matter. Your thinking does.</li>
               </ul>
-            </Card>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-ink-soft">
+                <li>• {settings.reflectionSeconds} seconds to read and think.</li>
+                <li>
+                  • Then each question on its own: a {CASPER.video.countdownSeconds}-second countdown, then{" "}
+                  {CASPER.video.secondsPerQuestion} seconds to answer on camera.
+                </li>
+                <li>• Videos stay on this phone. You can replay or delete them after.</li>
+              </ul>
+            )}
+          </Card>
+
+          {mode === "video" && (
+            <div className="mt-4">
+              {camera.state === "on" ? (
+                <CameraPreview stream={camera.stream} />
+              ) : camera.state === "aloud" ? (
+                <CameraPreview stream={null} />
+              ) : (
+                <Card className="p-5">
+                  {camera.state === "error" && (
+                    <p className="text-danger mb-3" role="alert">
+                      {explainCameraError(camera.error)}
+                    </p>
+                  )}
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      icon="play"
+                      disabled={camera.state === "starting"}
+                      onClick={async () => {
+                        setCamera({ state: "starting" });
+                        const r = await startCamera();
+                        setCamera("stream" in r ? { state: "on", stream: r.stream } : { state: "error", error: r.error });
+                      }}
+                    >
+                      {camera.state === "starting" ? "Starting camera…" : "Turn on camera"}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setCamera({ state: "aloud" })}>
+                      Answer out loud without recording
+                    </Button>
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+          <div className="mt-4">
             <MadeUpNote />
           </div>
-        )}
+        </div>
+      )}
 
-        {step === "saving" && savedAttempt && (
-          <div className="pt-16 flex flex-col items-center text-center anim-rise">
-            <Pip size={96} mood="cheer" />
-            <p className="mt-4 text-xl font-semibold">This one’s saved.</p>
+      {step === "saving" && (
+        <div className="pt-16 flex flex-col items-center text-center anim-rise">
+          <Pip size={96} mood="cheer" />
+          <p className="mt-4 text-xl font-semibold">{savedAttempt ? "This one’s saved." : "Saving…"}</p>
+          {savedAttempt && (
             <div className="mt-6 flex gap-3">
-              <ButtonLink href={`/review?attempt=${savedAttempt}`} variant="secondary">See review</ButtonLink>
+              <ButtonLink href={`/review?attempt=${savedAttempt}`} variant="secondary">
+                See review
+              </ButtonLink>
               <ButtonLink href={`/session/${scenarioId}`}>Try again</ButtonLink>
             </div>
-          </div>
-        )}
-
-        {step === "timed" && (
-          <div className="pt-6">
-            <ScenarioPrompt scenario={scenario} className={answering ? "text-ink-soft" : ""} large={!answering} />
-            {!answering && (
-              <div className="mt-10 flex flex-col items-center text-center anim-rise">
-                <p className="text-ink-soft">Take a moment to think</p>
-                <p className="font-display text-6xl font-semibold tabular-nums mt-1">{timer.remaining}</p>
-              </div>
-            )}
-            {answering && (
-              <div className="mt-8 space-y-6 anim-rise">
-                {scenario.questions.map((q, i) => (
-                  <label key={i} className="block">
-                    <span className="block font-semibold text-lg leading-snug">
-                      <span className="text-primary mr-1">{i + 1}.</span> {q}
-                    </span>
-                    <textarea
-                      value={answers[i]}
-                      readOnly={timer.done}
-                      onChange={(e) => {
-                        const next = [...answers] as [string, string];
-                        next[i] = e.target.value;
-                        answersRef.current = next;
-                        setAnswers(next);
-                      }}
-                      rows={6}
-                      autoFocus={i === 0}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      className="mt-2 w-full rounded-2xl border border-line bg-surface p-4 text-[1.05rem] leading-relaxed outline-none focus:border-primary resize-y read-only:opacity-70"
-                      aria-label={`Answer to question ${i + 1}`}
-                    />
-                    <span className="mt-1 block text-right text-sm text-ink-faint tabular-nums">
-                      {words(answers[i])} words
-                    </span>
-                  </label>
-                ))}
-                {timer.done && (
-                  <p className="text-center font-semibold text-primary anim-pop" role="status">
-                    Time’s up. Saving your answers…
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </main>
-
-      <footer className="fixed bottom-0 inset-x-0 z-20 bg-bg/90 backdrop-blur-md border-t border-line pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto max-w-xl px-5 flex gap-3">
-          {step === "tip" && (
-            <Button size="lg" onClick={() => setStep("brief")} iconRight="arrowRight">
-              Got it
-            </Button>
-          )}
-          {step === "brief" && (
-            <Button
-              size="lg"
-              icon="play"
-              onClick={() => {
-                startedAt.current = Date.now();
-                setStep("timed");
-                timer.start();
-              }}
-            >
-              Start the clock
-            </Button>
-          )}
-          {step === "timed" && !timer.done && (
-            <>
-              <Button
-                variant="secondary"
-                className="w-14 px-0 shrink-0"
-                onClick={timer.paused ? timer.resume : timer.pause}
-                aria-label={timer.paused ? "Resume" : "Pause (practice only)"}
-                title="The real test can’t be paused"
-              >
-                <Icon name={timer.paused ? "play" : "pause"} />
-              </Button>
-              <Button size="lg" className="flex-1" onClick={timer.skip} iconRight="arrowRight">
-                {answering ? "I’m done" : "I’m ready"}
-              </Button>
-            </>
           )}
         </div>
-        {timer.paused && <p className="text-center text-sm text-ink-soft mt-2">Paused. The real test can’t be paused.</p>}
-      </footer>
-    </div>
+      )}
+    </SessionShell>
   );
-}
-
-function words(s: string) {
-  return s.trim() ? s.trim().split(/\s+/).length : 0;
 }

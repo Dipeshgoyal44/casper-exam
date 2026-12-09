@@ -7,7 +7,15 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: true,
   reporter: [["list"]],
-  use: { baseURL: `http://localhost:${PORT}`, trace: "off", timezoneId: "Pacific/Auckland", locale: "en-NZ" },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "off",
+    timezoneId: "Pacific/Auckland",
+    locale: "en-NZ",
+    // Fake camera + mic so recording can be tested headlessly.
+    permissions: ["camera", "microphone"],
+    launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+  },
   webServer: {
     command: `npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,

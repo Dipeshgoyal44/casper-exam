@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { AppProvider, themeBootScript } from "@/lib/store";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh antialiased">
         <AppProvider>{children}</AppProvider>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

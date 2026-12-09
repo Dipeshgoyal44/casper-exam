@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Button, Card, Eyebrow, Page, Spinner, cx } from "@/components/ui";
 import { LAST_CHECKED } from "@/config/casper";
-import { exportBackup, importBackup, parseBackup, type Settings } from "@/lib/db";
+import { deleteAllRecordings, exportBackup, importBackup, parseBackup, videoUsage, type Settings } from "@/lib/db";
+import { formatBytes } from "@/lib/recorder";
 import { useApp } from "@/lib/store";
 
 export default function SettingsPage() {
@@ -157,6 +158,8 @@ export default function SettingsPage() {
         </Card>
       </section>
 
+      <VideoStorage />
+
       <section className="mt-8">
         <Link href="/about">
           <Card className="p-5 flex items-center gap-3 hover:border-ink-faint transition-colors">
@@ -182,5 +185,50 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </span>
       {children}
     </div>
+  );
+}
+
+function VideoStorage() {
+  const [usage, setUsage] = useState<{ count: number; bytes: number } | null>(null);
+  const [quota, setQuota] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    videoUsage().then((u) => live && setUsage(u));
+    navigator.storage
+      ?.estimate?.()
+      .then((e) => live && e.quota && setQuota(e.quota))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const clear = async () => {
+    if (!confirm("Delete every practice video on this device? Your ratings and notes stay. This can’t be undone.")) return;
+    await deleteAllRecordings();
+    setUsage({ count: 0, bytes: 0 });
+  };
+
+  return (
+    <section className="mt-8">
+      <Eyebrow>Videos</Eyebrow>
+      <Card className="mt-2 p-5">
+        <p data-testid="video-usage" className="font-semibold">
+          {usage === null
+            ? "Checking…"
+            : usage.count === 0
+              ? "No videos saved"
+              : `${usage.count} ${usage.count === 1 ? "video" : "videos"} · ${formatBytes(usage.bytes)}`}
+        </p>
+        <p className="mt-1 text-ink-soft">
+          Videos never leave this phone and aren’t in backups.
+          {quota ? ` About ${formatBytes(quota)} of space is available to the app.` : ""}
+        </p>
+        <Button variant="danger" className="mt-4" disabled={!usage?.count} onClick={clear}>
+          Delete all videos
+        </Button>
+      </Card>
+    </section>
   );
 }

@@ -43,6 +43,8 @@ export type Attempt = {
   improve?: string;
   /** Set when this attempt is a redo of an earlier one. */
   redoOf?: string;
+  /** Set when this attempt was part of a full mock. */
+  mockId?: string;
   /** Feedback giver's notes (drive mode). */
   partnerNotes?: string;
 };
@@ -140,6 +142,24 @@ export async function recordingsFor(attemptId: string) {
 }
 export async function deleteRecording(id: string) {
   await (await db()).delete("recordings", id);
+}
+
+/** How many videos are stored and how much space they take. */
+export async function videoUsage(): Promise<{ count: number; bytes: number }> {
+  const all = await (await db()).getAll("recordings");
+  return { count: all.length, bytes: all.reduce((n, r) => n + (Number(r.blob?.size) || 0), 0) };
+}
+
+/** Deletes every recording. Attempts, ratings and notes are kept. */
+export async function deleteAllRecordings() {
+  const d = await db();
+  const tx = d.transaction(["recordings", "attempts"], "readwrite");
+  await tx.objectStore("recordings").clear();
+  const attempts = tx.objectStore("attempts");
+  for (const a of await attempts.getAll()) {
+    if (a.recordingIds?.length) await attempts.put({ ...a, recordingIds: [] });
+  }
+  await tx.done;
 }
 
 // ---- backup ----

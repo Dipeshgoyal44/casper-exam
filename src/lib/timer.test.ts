@@ -33,6 +33,14 @@ describe("buildPhases uses official timings from config", () => {
     expect(buildPhases("mmi", { mmiReadingSeconds: 60 })[0].seconds).toBe(60);
   });
 
+  it("drive: think, then 60s spoken answer per question", () => {
+    expect(buildPhases("drive").map((x) => [x.kind, x.seconds, x.question])).toEqual([
+      ["reflect", 30, undefined],
+      ["answer", 60, 0],
+      ["answer", 60, 1],
+    ]);
+  });
+
   it("countdown before recording cannot be skipped", () => {
     expect(buildPhases("video").find((x) => x.kind === "countdown")!.skippable).toBe(false);
   });

@@ -1,16 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { onboard } from "./helpers";
 
-async function onboard(page: Page, name = "Sam") {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/welcome/);
-  await page.getByLabel("Your first name").fill(name);
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Test date").fill("2027-03-13");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: "4" }).click();
-  await page.getByRole("button", { name: "Let’s go" }).click();
-  await expect(page.getByText(`, ${name}`)).toBeVisible();
-}
 
 test("onboarding leads to a home screen with countdown and streak", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-09T10:00:00+13:00"));

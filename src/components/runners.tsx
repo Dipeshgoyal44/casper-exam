@@ -1,0 +1,272 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Scenario } from "@/content/types";
+import { AnswerRecorder } from "@/lib/recorder";
+import { buildPhases } from "@/lib/timer";
+import { useTimer } from "@/lib/use-timer";
+import { Icon } from "./icons";
+import { ScenarioPrompt } from "./scenario";
+import { SessionShell } from "./session-shell";
+import { Button, cx } from "./ui";
+
+type Common = {
+  scenario: Scenario;
+  /** Header title, e.g. the scenario title or "Mock · 3 of 11". */
+  title: string;
+  reflectionSeconds: number;
+  /** Timestamp from the click that started this runner. */
+  startAt: number;
+  onClose: () => void;
+  /** Practice can pause; mocks follow the real test and can't. */
+  allowPause?: boolean;
+};
+
+// ---------------------------------------------------------------- typed
+
+export function TypedRunner({ onDone, ...p }: Common & { onDone: (answers: [string, string]) => void }) {
+  const phases = useMemo(() => buildPhases("typed", { reflectionSeconds: p.reflectionSeconds }), [p.reflectionSeconds]);
+  const [answers, setAnswers] = useState<[string, string]>(["", ""]);
+  const answersRef = useRef(answers);
+  const finished = useRef(false);
+
+  const timer = useTimer(phases, p.startAt, (_ph, done) => {
+    if (!done || finished.current) return;
+    finished.current = true;
+    navigator.vibrate?.(200);
+    setTimeout(() => onDone(answersRef.current), 1200);
+  });
+
+  useLeaveWarning(!timer.done);
+
+  const answering = timer.phase?.kind === "answer" || timer.done;
+  const low = answering && !timer.done && timer.remaining <= 30;
+
+  return (
+    <SessionShell
+      title={p.title}
+      onClose={p.onClose}
+      timer={{ remaining: timer.remaining, total: timer.phase?.seconds ?? 1, done: timer.done, low }}
+      footer={
+        !timer.done && (
+          <>
+            {p.allowPause && (
+              <Button
+                variant="secondary"
+                className="w-14 px-0 shrink-0"
+                onClick={timer.paused ? timer.resume : timer.pause}
+                aria-label={timer.paused ? "Resume" : "Pause (practice only)"}
+              >
+                <Icon name={timer.paused ? "play" : "pause"} />
+              </Button>
+            )}
+            <Button size="lg" className="flex-1" onClick={timer.skip} iconRight="arrowRight">
+              {answering ? "I’m done" : "I’m ready"}
+            </Button>
+          </>
+        )
+      }
+      footerNote={timer.paused ? "Paused. The real test can’t be paused." : undefined}
+    >
+      <div className="pt-6">
+        <ScenarioPrompt scenario={p.scenario} className={answering ? "text-ink-soft" : ""} large={!answering} />
+        {!answering && <ThinkCountdown seconds={timer.remaining} />}
+        {answering && (
+          <div className="mt-8 space-y-6 anim-rise">
+            {p.scenario.questions.map((q, i) => (
+              <label key={i} className="block">
+                <span className="block font-semibold text-lg leading-snug">
+                  <span className="text-primary mr-1">{i + 1}.</span> {q}
+                </span>
+                <textarea
+                  value={answers[i]}
+                  readOnly={timer.done}
+                  onChange={(e) => {
+                    const next = [...answers] as [string, string];
+                    next[i] = e.target.value;
+                    answersRef.current = next;
+                    setAnswers(next);
+                  }}
+                  rows={6}
+                  autoFocus={i === 0}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  className="mt-2 w-full rounded-2xl border border-line bg-surface p-4 text-[1.05rem] leading-relaxed outline-none focus:border-primary resize-y read-only:opacity-70"
+                  aria-label={`Answer to question ${i + 1}`}
+                />
+                <span className="mt-1 block text-right text-sm text-ink-faint tabular-nums">{words(answers[i])} words</span>
+              </label>
+            ))}
+            {timer.done && (
+              <p className="text-center font-semibold text-primary anim-pop" role="status">
+                Time’s up. Saving your answers…
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </SessionShell>
+  );
+}
+
+// ---------------------------------------------------------------- video
+
+export type VideoAnswer = { question: number; blob: Blob; mimeType: string };
+
+/**
+ * Video response, like the real test: optional think time, then each question
+ * on its own with a 10-second countdown and 60 seconds of recording.
+ * With `stream` null, it runs the same timings for answering out loud.
+ */
+export function VideoRunner({
+  stream,
+  onDone,
+  ...p
+}: Common & { stream: MediaStream | null; onDone: (answers: VideoAnswer[]) => void }) {
+  const phases = useMemo(() => buildPhases("video", { reflectionSeconds: p.reflectionSeconds }), [p.reflectionSeconds]);
+  const recorder = useRef<{ q: number; rec: AnswerRecorder } | null>(null);
+  const results = useRef<Promise<VideoAnswer>[]>([]);
+  const finished = useRef(false);
+
+  const stopCurrent = () => {
+    const cur = recorder.current;
+    if (!cur) return;
+    recorder.current = null;
+    results.current.push(cur.rec.stop().then((blob) => ({ question: cur.q, blob, mimeType: cur.rec.mimeType })));
+  };
+
+  const timer = useTimer(phases, p.startAt, (phase, done) => {
+    stopCurrent();
+    if (done) {
+      if (finished.current) return;
+      finished.current = true;
+      navigator.vibrate?.(200);
+      Promise.all(results.current).then((r) => onDone(r.filter((x) => x.blob.size > 0)));
+      return;
+    }
+    if (phase?.kind === "record" && stream) {
+      try {
+        recorder.current = { q: phase.question ?? 0, rec: new AnswerRecorder(stream) };
+      } catch {
+        recorder.current = null;
+      }
+    }
+  });
+
+  // Stop recording if the runner unmounts mid-answer.
+  useEffect(() => () => stopCurrent(), []);  
+  useLeaveWarning(!timer.done);
+
+  const phase = timer.phase;
+  const q = phase?.question ?? 0;
+  const recording = phase?.kind === "record";
+  const countdown = phase?.kind === "countdown";
+
+  return (
+    <SessionShell
+      title={p.title}
+      onClose={p.onClose}
+      timer={
+        recording || timer.done
+          ? { remaining: timer.remaining, total: phase?.seconds ?? 1, done: timer.done, low: timer.remaining <= 10 }
+          : phase?.kind === "reflect"
+            ? { remaining: timer.remaining, total: phase.seconds, done: false }
+            : undefined
+      }
+      footer={
+        !timer.done &&
+        !countdown && (
+          <Button size="lg" className="flex-1" onClick={timer.skip} iconRight="arrowRight" variant={recording ? "secondary" : "primary"}>
+            {recording ? (q === 0 ? "Finish, next question" : "Finish answer") : "I’m ready"}
+          </Button>
+        )
+      }
+    >
+      <div className="pt-6">
+        {phase?.kind === "reflect" && (
+          <>
+            <ScenarioPrompt scenario={p.scenario} large />
+            <ThinkCountdown seconds={timer.remaining} />
+          </>
+        )}
+
+        {(countdown || recording) && (
+          <div className="anim-rise">
+            {p.scenario.role && <p className="text-sm font-semibold text-primary">{p.scenario.role}</p>}
+            <p className="mt-1 text-sm font-semibold text-ink-soft">Question {q + 1} of 2</p>
+            <h2 className="mt-1 text-2xl font-semibold leading-snug">{p.scenario.questions[q]}</h2>
+            <CameraPreview stream={stream} recording={recording} />
+            {countdown && (
+              <p className="mt-4 text-center text-ink-soft" aria-live="polite">
+                Recording starts in <span className="font-display text-3xl font-semibold text-ink tabular-nums">{timer.remaining}</span>
+              </p>
+            )}
+            {recording && (
+              <p className="mt-4 text-center font-semibold flex items-center justify-center gap-2" role="status">
+                <span className="size-3 rounded-full bg-danger animate-pulse" />
+                {stream ? "Recording" : "Answer out loud"}
+              </p>
+            )}
+          </div>
+        )}
+
+        {timer.done && (
+          <p className="pt-16 text-center font-semibold text-primary anim-pop" role="status">
+            {stream ? "Done. Saving your recordings…" : "Done."}
+          </p>
+        )}
+      </div>
+    </SessionShell>
+  );
+}
+
+export function CameraPreview({ stream, recording, className }: { stream: MediaStream | null; recording?: boolean; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
+  }, [stream]);
+  if (!stream) {
+    return (
+      <div className={cx("mt-5 aspect-[4/3] rounded-3xl bg-surface-2 grid place-items-center text-ink-soft", className)}>
+        <span className="flex flex-col items-center gap-2">
+          <Icon name="communication" size={32} />
+          No camera: say your answer out loud
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={cx(
+        "mt-5 aspect-[4/3] rounded-3xl overflow-hidden bg-black ring-4 transition-colors",
+        recording ? "ring-danger/70" : "ring-transparent",
+        className,
+      )}
+    >
+      {/* Muted preview so you don't hear yourself; recording still captures audio. */}
+      <video ref={ref} autoPlay muted playsInline className="size-full object-cover -scale-x-100" aria-label="Camera preview" />
+    </div>
+  );
+}
+
+function ThinkCountdown({ seconds }: { seconds: number }) {
+  return (
+    <div className="mt-10 flex flex-col items-center text-center anim-rise">
+      <p className="text-ink-soft">Take a moment to think</p>
+      <p className="font-display text-6xl font-semibold tabular-nums mt-1">{seconds}</p>
+    </div>
+  );
+}
+
+function useLeaveWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [active]);
+}
+
+function words(s: string) {
+  return s.trim() ? s.trim().split(/\s+/).length : 0;
+}

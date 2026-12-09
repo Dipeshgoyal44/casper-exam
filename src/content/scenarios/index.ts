@@ -1,7 +1,8 @@
 import type { Aspect, Scenario } from "../types";
 import { SAMPLE_SCENARIOS } from "./sample";
+import { SET_2 } from "./set2";
 
-export const ALL_SCENARIOS: Scenario[] = [...SAMPLE_SCENARIOS];
+export const ALL_SCENARIOS: Scenario[] = [...SAMPLE_SCENARIOS, ...SET_2];
 
 const byId = new Map(ALL_SCENARIOS.map((s) => [s.id, s]));
 

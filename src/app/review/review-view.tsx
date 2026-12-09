@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AspectIcon, Icon, Paw } from "@/components/icons";
 import { Pip } from "@/components/mascots";
+import { AttemptAnswers } from "@/components/attempt-answers";
 import { MadeUpNote, ScenarioPrompt } from "@/components/scenario";
 import { Button, ButtonLink, Card, Eyebrow, LeafBurst, Page, Spinner, TopBar, cx } from "@/components/ui";
 import { LESSON_BY_ASPECT } from "@/content/lessons";
@@ -141,7 +142,7 @@ export function ReviewView() {
         {previous ? (
           <Compare scenario={scenario} before={previous} after={attempt} ratings={ratings} />
         ) : (
-          <Answers questions={scenario.questions} answers={attempt.answers} />
+          <AttemptAnswers attempt={attempt} questions={scenario.questions} />
         )}
 
         <section className="mt-8">
@@ -231,24 +232,6 @@ export function ReviewView() {
   );
 }
 
-function Answers({ questions, answers }: { questions: [string, string]; answers?: [string, string] }) {
-  return (
-    <section className="mt-6 space-y-4">
-      {questions.map((q, i) => (
-        <Card key={i} className="p-5">
-          <p className="font-semibold">
-            <span className="text-primary mr-1">{i + 1}.</span>
-            {q}
-          </p>
-          <p className={cx("mt-2 whitespace-pre-wrap leading-relaxed", !answers?.[i]?.trim() && "text-ink-faint italic")}>
-            {answers?.[i]?.trim() || "No answer typed."}
-          </p>
-        </Card>
-      ))}
-    </section>
-  );
-}
-
 function Compare({
   scenario,
   before,
@@ -285,7 +268,7 @@ function Compare({
         ))}
       </div>
       <div key={tab} className="anim-rise">
-        <Answers questions={scenario.questions} answers={shown.answers} />
+        <AttemptAnswers attempt={shown} questions={scenario.questions} />
       </div>
       {before.ratings && Object.keys(ratings).length > 0 && (
         <Card className="mt-4 p-4">
