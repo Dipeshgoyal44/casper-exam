@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AI_MODELS } from "./ai-feedback";
 import { DEFAULT_AI, getAiSettings, saveAiSettings, type AiSettings } from "./db";
+
+/** The saved key for the chosen model’s provider. */
+export function keyFor(ai: AiSettings): string {
+  return (AI_MODELS[ai.model]?.provider === "openai" ? ai.openaiKey : ai.apiKey).trim();
+}
 
 /**
  * AI feedback settings on this device, plus whether the server has a shared
@@ -9,7 +15,7 @@ import { DEFAULT_AI, getAiSettings, saveAiSettings, type AiSettings } from "./db
  */
 export function useAi() {
   const [ai, setAi] = useState<AiSettings | null>(null);
-  const [serverKey, setServerKey] = useState<boolean | null>(null);
+  const [serverKeys, setServerKeys] = useState<{ anthropic: boolean; openai: boolean } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -18,7 +24,9 @@ export function useAi() {
       .catch(() => live && setAi(DEFAULT_AI));
     fetch("/api/feedback", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { serverKey?: boolean } | null) => live && setServerKey(j ? !!j.serverKey : null))
+      .then((j: { serverKey?: boolean; openaiServerKey?: boolean } | null) =>
+        live && setServerKeys(j ? { anthropic: !!j.serverKey, openai: !!j.openaiServerKey } : null),
+      )
       .catch(() => {});
     return () => {
       live = false;
@@ -30,6 +38,9 @@ export function useAi() {
     await saveAiSettings(a);
   }, []);
 
-  const hasKey = !!ai?.apiKey.trim() || serverKey === true;
+  // Whether the server has a shared key for the chosen model’s provider (null while checking or offline).
+  const provider = ai ? AI_MODELS[ai.model]?.provider ?? "anthropic" : "anthropic";
+  const serverKey = serverKeys ? serverKeys[provider] : null;
+  const hasKey = (!!ai && !!keyFor(ai)) || serverKey === true;
   return { ai, serverKey, hasKey, save };
 }

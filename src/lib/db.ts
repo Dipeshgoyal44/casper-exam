@@ -166,8 +166,9 @@ export async function saveFlags(f: PlanFlags) {
  * AI feedback settings. Kept apart from Settings so the API key is never put
  * in a backup file.
  */
-export type AiSettings = { enabled: boolean; model: AiModel; apiKey: string };
-export const DEFAULT_AI: AiSettings = { enabled: false, model: "opus", apiKey: "" };
+/** `apiKey` is the Anthropic key; `openaiKey` is used when an OpenAI model is chosen. */
+export type AiSettings = { enabled: boolean; model: AiModel; apiKey: string; openaiKey: string };
+export const DEFAULT_AI: AiSettings = { enabled: false, model: "opus", apiKey: "", openaiKey: "" };
 export async function getAiSettings(): Promise<AiSettings> {
   return { ...DEFAULT_AI, ...((await (await db()).get("kv", "ai")) as Partial<AiSettings> | undefined) };
 }

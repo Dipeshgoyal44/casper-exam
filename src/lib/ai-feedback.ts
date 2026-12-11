@@ -6,12 +6,49 @@
 import { LESSON_BY_ASPECT } from "@/content/lessons";
 import { ASPECT_LABEL, ASPECTS, type Aspect, type Scenario } from "@/content/types";
 
-export type AiModel = "opus" | "haiku";
+export type AiModel = "opus" | "haiku" | "openai";
+export type AiProvider = "anthropic" | "openai";
 
-export const AI_MODELS: Record<AiModel, { id: string; label: string; note: string }> = {
-  opus: { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Most thoughtful feedback. Roughly 5–10 US cents per answer." },
-  haiku: { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "Faster, and well under 1 US cent per answer. Less nuanced." },
+/**
+ * OpenAI model used when the server doesn't set OPENAI_MODEL. A small "mini"
+ * model keeps cost down; set OPENAI_MODEL on Vercel to use a different one.
+ */
+export const OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
+
+export const AI_MODELS: Record<AiModel, { id: string; label: string; note: string; provider: AiProvider }> = {
+  opus: {
+    id: "claude-opus-5-5",
+    label: "Claude Opus 5.5",
+    note: "Most thoughtful feedback. Roughly 5–10 US cents per answer.",
+    provider: "anthropic",
+  },
+  haiku: {
+    id: "claude-haiku-5-5",
+    label: "Claude Haiku 5.5",
+    note: "Faster, and well under 1 US cent per answer. Less nuanced.",
+    provider: "anthropic",
+  },
+  openai: {
+    id: OPENAI_DEFAULT_MODEL,
+    label: "OpenAI (GPT mini)",
+    note: "Uses an OpenAI key instead. A small, low-cost model: check OpenAI’s pricing page for today’s price.",
+    provider: "openai",
+  },
 };
+
+export const PROVIDER_LABEL: Record<AiProvider, string> = { anthropic: "Anthropic", openai: "OpenAI" };
+
+/** Reads the model the app asked for; anything unknown means Opus. */
+export function parseModel(v: unknown): AiModel {
+  return v === "haiku" || v === "openai" ? v : "opus";
+}
+
+/** Rough check that a pasted key is the right kind, before saving it. */
+export function looksLikeKey(provider: AiProvider, key: string): boolean {
+  const k = key.trim();
+  if (provider === "anthropic") return /^sk-ant-[\w-]{20,}$/.test(k);
+  return /^sk-[\w-]{20,}$/.test(k) && !k.startsWith("sk-ant-");
+}
 
 export type AiFeedback = {
   summary: string;

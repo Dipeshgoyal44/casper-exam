@@ -56,11 +56,12 @@ describe("backup", () => {
     await saveProfile({ name: "Sam", testDate: null, daysPerWeek: 4, createdAt: 1 });
     await saveAttempt({ id: "a", scenarioId: "s1", mode: "video", createdAt: 1, recordingIds: ["r1"], ratings: { empathy: 3 } });
     await saveCard(newCard("s1", 5));
-    await saveAiSettings({ enabled: true, model: "opus", apiKey: "sk-ant-secret" });
+    await saveAiSettings({ enabled: true, model: "opus", apiKey: "sk-ant-secret", openaiKey: "sk-proj-openai-secret" });
     await saveInterviewNotes({ drafts: { "why-vet": "Calving at Nana’s farm" }, practised: { "why-vet": 7 } });
     const text = JSON.stringify(await exportBackup(10));
     expect(text).not.toContain("r1");
     expect(text).not.toContain("sk-ant-secret");
+    expect(text).not.toContain("openai-secret");
 
     await resetDbForTests();
     await importBackup(parseBackup(text));

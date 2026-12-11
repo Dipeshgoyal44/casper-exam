@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import { Button, Card, Eyebrow, cx } from "./ui";
-import { AI_MODELS, type AiModel } from "@/lib/ai-feedback";
+import { AI_MODELS, PROVIDER_LABEL, looksLikeKey, type AiModel } from "@/lib/ai-feedback";
 import { useAi } from "@/lib/use-ai";
 
 export function AiSettingsSection() {
@@ -13,8 +13,11 @@ export function AiSettingsSection() {
   const [msg, setMsg] = useState("");
   if (!ai) return null;
 
-  const ownKey = ai.apiKey.trim();
-  const looksValid = /^sk-ant-[\w-]{20,}$/.test(keyInput.trim());
+  const provider = AI_MODELS[ai.model]?.provider ?? "anthropic";
+  const providerName = PROVIDER_LABEL[provider];
+  const keyField = provider === "openai" ? "openaiKey" : "apiKey";
+  const ownKey = ai[keyField].trim();
+  const looksValid = looksLikeKey(provider, keyInput);
 
   return (
     <section className="mt-8" id="ai">
@@ -56,7 +59,11 @@ export function AiSettingsSection() {
                     key={m}
                     role="radio"
                     aria-checked={ai.model === m}
-                    onClick={() => save({ ...ai, model: m })}
+                    onClick={() => {
+                      save({ ...ai, model: m });
+                      setKeyInput("");
+                      setMsg("");
+                    }}
                     className={cx(
                       "w-full text-left rounded-2xl border p-3 flex gap-3 items-start transition-colors",
                       ai.model === m ? "border-primary bg-primary-tint" : "border-line hover:border-ink-faint",
@@ -83,7 +90,7 @@ export function AiSettingsSection() {
             </fieldset>
 
             <div>
-              <p className="font-semibold">API key</p>
+              <p className="font-semibold">{providerName} API key</p>
               {serverKey && (
                 <p className="mt-1 text-sm text-ink-soft" data-testid="server-key">
                   This app has a shared key set up, so you don’t need your own. Shared use is limited to 30 a day.
@@ -101,7 +108,7 @@ export function AiSettingsSection() {
                   <Button
                     variant="danger"
                     onClick={() => {
-                      save({ ...ai, apiKey: "" });
+                      save({ ...ai, [keyField]: "" });
                       setMsg("Key removed from this phone.");
                     }}
                   >
@@ -114,13 +121,13 @@ export function AiSettingsSection() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!looksValid) return;
-                    save({ ...ai, apiKey: keyInput.trim() });
+                    save({ ...ai, [keyField]: keyInput.trim() });
                     setKeyInput("");
                     setMsg("Key saved on this phone.");
                   }}
                 >
                   <label htmlFor="api-key" className="text-sm text-ink-soft">
-                    {serverKey ? "Or use your own Anthropic API key" : "Your Anthropic API key"}
+                    {serverKey ? `Or use your own ${providerName} API key` : `Your ${providerName} API key`}
                   </label>
                   <div className="mt-1 flex gap-2">
                     <input
@@ -128,7 +135,7 @@ export function AiSettingsSection() {
                       type={show ? "text" : "password"}
                       value={keyInput}
                       onChange={(e) => setKeyInput(e.target.value)}
-                      placeholder="sk-ant-…"
+                      placeholder={provider === "openai" ? "sk-…" : "sk-ant-…"}
                       autoComplete="off"
                       spellCheck={false}
                       className="flex-1 min-w-0 rounded-2xl border border-line bg-surface px-4 h-12 font-mono text-base focus:outline-none focus:border-primary"
@@ -137,7 +144,13 @@ export function AiSettingsSection() {
                       {show ? "Hide" : "Show"}
                     </Button>
                   </div>
-                  {keyInput && !looksValid && <p className="mt-1 text-sm text-danger">Keys start with sk-ant- and are quite long.</p>}
+                  {keyInput && !looksValid && (
+                    <p className="mt-1 text-sm text-danger">
+                      {provider === "openai"
+                        ? "OpenAI keys start with sk- and are quite long. (An sk-ant- key is an Anthropic key: pick a Claude model for that.)"
+                        : "Anthropic keys start with sk-ant- and are quite long."}
+                    </p>
+                  )}
                   <Button type="submit" className="mt-3" disabled={!looksValid}>
                     Save key
                   </Button>
@@ -156,14 +169,22 @@ export function AiSettingsSection() {
             <details className="rounded-2xl bg-surface-2 p-4 text-sm">
               <summary className="font-semibold cursor-pointer">How to get a key, and privacy</summary>
               <ul className="mt-3 space-y-2 text-ink-soft list-disc pl-5">
+                {provider === "openai" ? (
+                  <li>
+                    Create a key at platform.openai.com (an OpenAI developer account, separate from a ChatGPT subscription). It’s pay as
+                    you go, so add some credit and set a monthly budget there.
+                  </li>
+                ) : (
+                  <li>
+                    Create a key at console.anthropic.com (an Anthropic developer account, separate from a Claude chat subscription). It’s
+                    pay as you go, so add some credit and set a monthly spend limit there.
+                  </li>
+                )}
+                <li>Your keys stay on this phone. They aren’t put in backup files. Remove them any time.</li>
                 <li>
-                  Create a key at console.anthropic.com (an Anthropic developer account, separate from a Claude chat subscription). It’s
-                  pay as you go, so add some credit and set a monthly spend limit there.
-                </li>
-                <li>Your key stays on this phone. It isn’t put in backup files. Remove it any time.</li>
-                <li>
-                  When you ask for feedback, your typed answers and the scenario are sent through this app’s server to Anthropic. Your key
-                  goes with them for that request only and isn’t stored on the server. Videos and anything else stay on this phone.
+                  When you ask for feedback, your typed answers and the scenario are sent through this app’s server to {providerName}.
+                  Your key goes with them for that request only and isn’t stored on the server. Videos and anything else stay on this
+                  phone.
                 </li>
                 <li>Don’t put names or private details in answers you send.</li>
               </ul>

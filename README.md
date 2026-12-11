@@ -63,7 +63,9 @@ AI feedback is **off by default** and clearly labelled as practice feedback, not
 
 Getting a key: sign in at <https://console.anthropic.com> (an Anthropic developer account, separate from a Claude.ai subscription), add some credit, and create a key under API keys. There’s no free tier, so **set a monthly spend limit** in the Console under Limits. That limit is the real protection against surprise bills.
 
-Models (choose in Settings): Claude Opus 5.5 (default, roughly 5–10 US cents per answer) or Claude Haiku 5.5 (well under a cent, less nuanced). Opus requests have server-side refusal fallbacks enabled: if the model declines a request, the API retries it on a fallback model in the same call.
+Models (choose in Settings): Claude Opus 5.5 (default, roughly 5–10 US cents per answer), Claude Haiku 5.5 (well under a cent, less nuanced), or **OpenAI**. Opus requests have server-side refusal fallbacks enabled: if the model declines a request, the API retries it on a fallback model in the same call.
+
+**OpenAI option:** uses OpenAI’s Responses API with the same prompt and the same strict JSON format, with `store: false` so OpenAI doesn’t keep the response. It needs an OpenAI key, kept separately from the Anthropic key: paste one in Settings after choosing OpenAI, or set `OPENAI_API_KEY` on Vercel as a shared key (same limits as above). The model is `gpt-5.4-mini` unless you set `OPENAI_MODEL` on Vercel to another model ID; check OpenAI’s pricing page for current prices before choosing. Get a key at <https://platform.openai.com> and set a monthly budget there too.
 
 What is sent: the scenario, its questions, the things-to-consider list, the skill rubrics and the typed answers. Nothing else (no name, test date, videos or history).
 

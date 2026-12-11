@@ -72,6 +72,55 @@ test("AI feedback is off by default, then works with a key saved on the device",
   await expect(page.getByTestId("ai-feedback").getByText("You started by listening")).toBeVisible();
 });
 
+test("OpenAI can be chosen instead, with its own key kept separately", async ({ page }) => {
+  const OPENAI_KEY = "sk-proj-" + "y".repeat(40);
+  let sent: { headers: Record<string, string>; body: { model: string } } | null = null;
+  await page.route("**/api/feedback", async (route) => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: { serverKey: true, openaiServerKey: false } });
+    sent = { headers: req.headers(), body: req.postDataJSON() };
+    await route.fulfill({
+      json: {
+        feedback: {
+          summary: "A calm, caring start.",
+          strengths: ["You listened first."],
+          improve: "Say what you would do next.",
+          aspects: [],
+          model: "openai",
+          createdAt: Date.now(),
+        },
+      },
+    });
+  });
+  await onboard(page);
+  await page.goto("/settings");
+  await page.getByRole("switch", { name: "AI feedback" }).click();
+  // The shared server key is Anthropic-only, so OpenAI needs its own key.
+  await expect(page.getByTestId("server-key")).toBeVisible();
+  await page.getByRole("radio", { name: /OpenAI/ }).click();
+  await expect(page.getByTestId("server-key")).toHaveCount(0);
+  await expect(page.getByText("OpenAI API key", { exact: true })).toBeVisible();
+  // An Anthropic key in the OpenAI box is caught.
+  await page.getByLabel("Your OpenAI API key").fill(KEY);
+  await expect(page.getByText("An sk-ant- key is an Anthropic key")).toBeVisible();
+  await page.getByLabel("Your OpenAI API key").fill(OPENAI_KEY);
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("Your key is saved")).toBeVisible();
+  // Switching back to Claude shows the Anthropic key box again (that key is still empty).
+  await page.getByRole("radio", { name: /Claude Haiku/ }).click();
+  await expect(page.getByText("Your key is saved")).toHaveCount(0);
+  await page.getByRole("radio", { name: /OpenAI/ }).click();
+  await expect(page.getByText("Your key is saved")).toBeVisible();
+
+  await typedAttempt(page);
+  const card = page.getByTestId("ai-feedback");
+  await card.getByRole("button", { name: "Get AI feedback" }).click();
+  await expect(card.getByText("A calm, caring start.")).toBeVisible();
+  await expect(card.getByText(/From OpenAI/)).toBeVisible();
+  expect(sent!.headers["x-user-api-key"]).toBe(OPENAI_KEY);
+  expect(sent!.body.model).toBe("openai");
+});
+
 test("AI feedback shows a friendly error from the server", async ({ page }) => {
   await page.route("**/api/feedback", (route) =>
     route.request().method() === "GET"

@@ -7,7 +7,7 @@ import { Button, Card } from "./ui";
 import { ASPECT_LABEL, type Scenario } from "@/content/types";
 import { AI_MODELS, type AiFeedback } from "@/lib/ai-feedback";
 import { saveAttempt, type Attempt } from "@/lib/db";
-import { useAi } from "@/lib/use-ai";
+import { keyFor, useAi } from "@/lib/use-ai";
 
 /** Optional AI feedback on typed answers. Hidden unless turned on in Settings. */
 export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attempt; scenario: Scenario; onSaved: (a: Attempt) => void }) {
@@ -24,7 +24,8 @@ export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attemp
     setError("");
     try {
       const headers: Record<string, string> = { "content-type": "application/json" };
-      if (ai.apiKey.trim()) headers["x-user-api-key"] = ai.apiKey.trim();
+      const key = keyFor(ai);
+      if (key) headers["x-user-api-key"] = key;
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers,
