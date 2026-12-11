@@ -19,19 +19,19 @@ export const AI_MODELS: Record<AiModel, { id: string; label: string; note: strin
   opus: {
     id: "claude-opus-5-5",
     label: "Claude Opus 5.5",
-    note: "Most thoughtful feedback. Roughly 5–10 US cents per answer.",
+    note: "Most thoughtful feedback.",
     provider: "anthropic",
   },
   haiku: {
     id: "claude-haiku-5-5",
     label: "Claude Haiku 5.5",
-    note: "Faster, and well under 1 US cent per answer. Less nuanced.",
+    note: "Faster. A little less nuanced.",
     provider: "anthropic",
   },
   openai: {
     id: OPENAI_DEFAULT_MODEL,
     label: "OpenAI (GPT mini)",
-    note: "Uses an OpenAI key instead. A small, low-cost model: check OpenAI’s pricing page for today’s price.",
+    note: "Uses an OpenAI key instead of an Anthropic one.",
     provider: "openai",
   },
 };
