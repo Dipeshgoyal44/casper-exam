@@ -206,3 +206,109 @@ test("tapping Finish straight away still saves the video (iPhone can be slow to 
   await expect(page.getByTestId("video-issue")).toHaveCount(0);
   await expect(page.getByText("This video didn’t save.")).toHaveCount(0);
 });
+
+/** A short spoken-sounding clip (a 1-second tone as WAV) standing in for a video from the camera app. */
+function clip() {
+  const rate = 16000;
+  const n = rate;
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write("RIFF", 0);
+  buf.writeUInt32LE(36 + n * 2, 4);
+  buf.write("WAVEfmt ", 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36);
+  buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 440) * 8000), 44 + i * 2);
+  return { name: "answer.wav", mimeType: "audio/wav", buffer: buf };
+}
+
+test("phone camera app: each answer comes back into the app, then AI feedback from a transcript", async ({ page }) => {
+  test.setTimeout(90_000);
+  const OPENAI_KEY = "sk-proj-" + "z".repeat(40);
+  const transcribed: { key?: string; type: string; size: number }[] = [];
+  let feedbackBody: { answers: string[]; spoken: boolean; model: string } | null = null;
+  await page.route("**/api/transcribe", async (route) => {
+    const req = route.request();
+    const body = req.postDataBuffer()!;
+    transcribed.push({ key: req.headers()["x-user-api-key"], type: /audio\/wav/.test(body.toString("latin1")) ? "wav" : "other", size: body.length });
+    await route.fulfill({ json: { text: `I would listen to everyone first, answer ${transcribed.length}.` } });
+  });
+  await page.route("**/api/feedback", async (route) => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: { serverKey: false, openaiServerKey: false } });
+    feedbackBody = req.postDataJSON();
+    await route.fulfill({
+      json: { feedback: { summary: "Clear and kind.", strengths: ["You listened first."], improve: "Name a next step.", aspects: [], model: "openai", createdAt: Date.now() } },
+    });
+  });
+  await onboard(page);
+  await page.goto("/settings");
+  await page.getByRole("switch", { name: "AI feedback" }).click();
+  await page.getByRole("radio", { name: /OpenAI/ }).click();
+  await page.getByLabel("Your OpenAI API key").fill(OPENAI_KEY);
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("Your key is saved")).toBeVisible();
+
+  await page.goto("/session/work-001?mode=video");
+  await page.getByRole("button", { name: /Use the phone’s camera app/ }).click();
+  await expect(page.getByTestId("native-camera-note")).toBeVisible();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await expect(page.getByText("tap Record and your camera will open")).toBeVisible();
+
+  // Q1: tap Record, "film" a clip; the app moves on by itself.
+  const record = page.getByText("Record your answer");
+  await expect(record).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(600); // a real recording takes far longer than the double-tap guard
+  await record.click();
+  await page.getByTestId("native-camera-input").setInputFiles(clip());
+  await expect(page.getByText("Question 2 of 2")).toBeVisible();
+
+  // Q2 likewise, which finishes the scenario.
+  await expect(record).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(600); // a real recording takes far longer than the double-tap guard
+  await record.click();
+  await page.getByTestId("native-camera-input").setInputFiles(clip());
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 15_000 });
+  await expect(page.locator("video[src^='blob:']")).toHaveCount(2);
+
+  // AI feedback: sound → WAV → transcript → feedback on the transcript.
+  const card = page.getByTestId("ai-feedback");
+  await expect(card.getByText(/Only the sound is sent/)).toBeVisible();
+  await card.getByRole("button", { name: "Get AI feedback" }).click();
+  await expect(card.getByText("Clear and kind.")).toBeVisible({ timeout: 20_000 });
+  expect(transcribed).toHaveLength(2);
+  expect(transcribed.every((t) => t.key === OPENAI_KEY && t.type === "wav" && t.size < 100_000)).toBe(true);
+  expect(feedbackBody!.spoken).toBe(true);
+  expect(feedbackBody!.answers).toEqual(["I would listen to everyone first, answer 1.", "I would listen to everyone first, answer 2."]);
+  await card.getByText("What you said (transcript)").click();
+  await expect(page.getByTestId("transcripts")).toContainText("answer 2.");
+
+  // Saved: still there after a reload, with no new requests.
+  await page.reload();
+  await expect(page.getByTestId("ai-feedback").getByText("Clear and kind.")).toBeVisible();
+  await expect(page.getByTestId("transcripts")).toBeAttached();
+});
+
+test("phone camera app: skipping an answer without a clip still finishes", async ({ page }) => {
+  test.setTimeout(60_000);
+  await onboard(page);
+  await page.goto("/session/vet-004?mode=video");
+  await page.getByRole("button", { name: /Use the phone’s camera app/ }).click();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "I’m ready" }).click();
+  await expect(page.getByText("Record your answer")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Finish, next question" }).click();
+  await expect(page.getByText("Record your answer")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Finish answer" }).click();
+  await expect(page).toHaveURL(/\/review\?attempt=/, { timeout: 15_000 });
+  await expect(page.locator("video[src^='blob:']")).toHaveCount(0);
+});

@@ -129,8 +129,14 @@ export type VideoAnswer = { question: number; blob: Blob; mimeType: string; issu
 export function VideoRunner({
   stream,
   onDone,
+  nativeCamera = false,
   ...p
-}: Common & { stream: MediaStream | null; onDone: (answers: VideoAnswer[], log: string[]) => void }) {
+}: Common & {
+  stream: MediaStream | null;
+  /** Record each answer with the phone's own camera app instead of in the page (more reliable on iPhone). */
+  nativeCamera?: boolean;
+  onDone: (answers: VideoAnswer[], log: string[]) => void;
+}) {
   const phases = useMemo(() => buildPhases("video", { reflectionSeconds: p.reflectionSeconds }), [p.reflectionSeconds]);
   const recorder = useRef<{ q: number; rec: AnswerRecorder } | null>(null);
   const results = useRef<Promise<VideoAnswer>[]>([]);
@@ -168,6 +174,44 @@ export function VideoRunner({
     };
   }, [stream]);
 
+  // Clips from the phone's camera app, one per question. Each settles when a clip comes back, or as skipped at the end.
+  const clips = useRef(new Map<number, { settle: (a: VideoAnswer) => void; settled: boolean }>());
+  const [gotClip, setGotClip] = useState<Record<number, boolean>>({});
+  const openedFor = useRef<number | null>(null);
+  const expectClip = (q: number) => {
+    if (clips.current.has(q)) return;
+    let settle!: (a: VideoAnswer) => void;
+    const promise = new Promise<VideoAnswer>((res) => (settle = res));
+    const entry = { settle: (a: VideoAnswer) => !entry.settled && ((entry.settled = true), settle(a)), settled: false };
+    clips.current.set(q, entry);
+    results.current.push(promise);
+  };
+  const onClip = (q: number, file: File | undefined) => {
+    if (!file || !file.size) return;
+    log(`q${q + 1} clip from camera app: ${file.size} bytes, ${file.type || "no type"}`);
+    expectClip(q);
+    clips.current.get(q)!.settle({ question: q, blob: file, mimeType: file.type || "video/mp4" });
+    setGotClip((g) => ({ ...g, [q]: true }));
+  };
+  /** At the end, questions with no clip yet get a short grace period once she's back in the app, then count as skipped. */
+  const settleMissingClips = () => {
+    const pending = [...clips.current.entries()].filter(([, c]) => !c.settled);
+    if (!pending.length) return;
+    const finish = () =>
+      setTimeout(() => {
+        for (const [q, c] of pending) c.settle({ question: q, blob: new Blob(), mimeType: "", issue: "no video came back from the camera" });
+      }, 5_000);
+    if (document.visibilityState === "visible") finish();
+    else {
+      const onVis = () => {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", onVis);
+        finish();
+      };
+      document.addEventListener("visibilitychange", onVis);
+    }
+  };
+
   const stopCurrent = () => {
     const cur = recorder.current;
     if (!cur) return;
@@ -178,18 +222,20 @@ export function VideoRunner({
   };
 
   const timer = useTimer(phases, p.startAt, (phase, done) => {
-    if (stream) log(`${done ? "finished" : `step: ${phase?.kind}${phase?.question != null ? ` q${phase.question + 1}` : ""}`} (${camState()}, screen ${document.visibilityState}, keep-awake ${wakeLockStatus})`);
+    if (stream || nativeCamera) log(`${done ? "finished" : `step: ${phase?.kind}${phase?.question != null ? ` q${phase.question + 1}` : ""}`} (${camState()}, screen ${document.visibilityState}, keep-awake ${wakeLockStatus})`);
     stopCurrent();
     if (done) {
       if (finished.current) return;
       finished.current = true;
       navigator.vibrate?.(200);
+      if (nativeCamera) settleMissingClips();
       Promise.all(results.current).then((answers) => {
-        if (stream) log(`answers: ${answers.map((a) => `q${a.question + 1} ${a.blob.size} bytes`).join(", ") || "none"}`);
-        onDone(answers, stream ? logLines.current : []);
+        if (stream || nativeCamera) log(`answers: ${answers.map((a) => `q${a.question + 1} ${a.blob.size} bytes`).join(", ") || "none"}`);
+        onDone(answers, stream || nativeCamera ? logLines.current : []);
       });
       return;
     }
+    if (phase?.kind === "record" && nativeCamera) expectClip(phase.question ?? 0);
     if (phase?.kind === "record" && stream) {
       const q = phase.question ?? 0;
       try {
@@ -235,6 +281,28 @@ export function VideoRunner({
       }
     >
       <div className="pt-6">
+        {/* Always mounted, so a clip that comes back after the timer moved on still reaches the right question. */}
+        {nativeCamera && (
+          <input
+            id={NATIVE_INPUT_ID}
+            type="file"
+            accept="video/*"
+            capture="user"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Record answer with the camera"
+            data-testid="native-camera-input"
+            onChange={(e) => {
+              const forQ = openedFor.current ?? q;
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file?.size) return;
+              onClip(forQ, file);
+              // Back with the clip while that answer is still on screen: move straight on.
+              if (recording && forQ === q) timer.skip();
+            }}
+          />
+        )}
         {phase?.kind === "reflect" && (
           <>
             <ScenarioPrompt scenario={p.scenario} large />
@@ -249,13 +317,17 @@ export function VideoRunner({
             {p.scenario.role && <p className="text-sm font-semibold text-primary">{p.scenario.role}</p>}
             <p className="mt-1 text-sm font-semibold text-ink-soft">Question {q + 1} of 2</p>
             <h2 className="mt-1 text-2xl font-semibold leading-snug">{p.scenario.questions[q]}</h2>
-            <CameraPreview stream={stream} recording={recording} />
+            {nativeCamera ? (
+              <NativeCameraBox q={q} recording={recording} got={!!gotClip[q]} onOpen={() => (openedFor.current = q)} />
+            ) : (
+              <CameraPreview stream={stream} recording={recording} />
+            )}
             {countdown && (
               <p className="mt-4 text-center text-ink-soft" aria-live="polite">
                 Recording starts in <span className="font-display text-3xl font-semibold text-ink tabular-nums">{timer.remaining}</span>
               </p>
             )}
-            {recording && (
+            {recording && !nativeCamera && (
               <p className="mt-4 text-center font-semibold flex items-center justify-center gap-2" role="status">
                 <span className="size-3 rounded-full bg-danger animate-pulse" />
                 {stream ? "Recording" : "Answer out loud"}
@@ -266,13 +338,41 @@ export function VideoRunner({
 
         {timer.done && (
           <p className="pt-16 text-center font-semibold text-primary anim-pop" role="status">
-            {stream ? "Done. Saving your recordings…" : "Done."}
+            {stream || nativeCamera ? "Done. Saving your recordings…" : "Done."}
           </p>
         )}
       </div>
     </SessionShell>
   );
 }
+
+/** Shows the button that opens the phone's own camera app (the input itself lives in VideoRunner), and when the clip is back. */
+function NativeCameraBox({ q, recording, got, onOpen }: { q: number; recording: boolean; got: boolean; onOpen: () => void }) {
+  if (!recording)
+    return (
+      <div className="mt-5 rounded-3xl bg-surface-2 p-6 text-center text-ink-soft">
+        <p>When the countdown ends, tap Record and your camera will open. Tap Use Video when you’re done.</p>
+      </div>
+    );
+  return (
+    <div className="mt-5 rounded-3xl border-2 border-danger/60 p-5 text-center">
+      {got ? (
+        <p className="font-semibold text-primary flex items-center justify-center gap-2" role="status">
+          <Icon name="check" /> Answer {q + 1} saved
+        </p>
+      ) : (
+        <label htmlFor={NATIVE_INPUT_ID} onClick={onOpen} className="flex flex-col items-center gap-2 cursor-pointer">
+          <span className="inline-flex items-center gap-2 min-h-14 px-6 rounded-full bg-danger text-white font-semibold text-lg">
+            <span className="size-3 rounded-full bg-white" /> Record your answer
+          </span>
+          <span className="text-sm text-ink-soft">Opens your camera. Answer, then tap Use Video.</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+const NATIVE_INPUT_ID = "native-camera-input";
 
 export function CameraPreview({ stream, recording, className }: { stream: MediaStream | null; recording?: boolean; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);

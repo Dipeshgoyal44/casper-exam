@@ -54,7 +54,8 @@ type Camera =
   | { state: "starting" }
   | { state: "on"; stream: MediaStream }
   | { state: "error"; error: CameraError }
-  | { state: "aloud" };
+  | { state: "aloud" }
+  | { state: "native" };
 
 export function MockView() {
   const router = useRouter();
@@ -148,6 +149,7 @@ export function MockView() {
         key={stage.index}
         {...common}
         stream={stream}
+        nativeCamera={camera.state === "native"}
         onDone={(videos, log) =>
           record(stage.index, { videos, log }, stage.startAt)
         }
@@ -184,7 +186,7 @@ export function MockView() {
   }
 
   // ---- intro
-  const cameraReady = camera.state === "on" || camera.state === "aloud";
+  const cameraReady = camera.state === "on" || camera.state === "aloud" || camera.state === "native";
   return (
     <SessionShell
       title="Full mock"
@@ -264,6 +266,11 @@ export function MockView() {
             <Eyebrow>Camera for the video section</Eyebrow>
             {camera.state === "on" ? (
               <CameraPreview stream={camera.stream} className="mt-2" />
+            ) : camera.state === "native" ? (
+              <p className="mt-2 text-ink-soft" data-testid="native-camera-note">
+                For each answer, tap Record your answer. Your camera opens:
+                answer, then tap Use Video.
+              </p>
             ) : camera.state === "aloud" ? (
               <p className="mt-2 text-ink-soft">
                 You’ll answer the video section out loud without recording.
@@ -291,6 +298,12 @@ export function MockView() {
                   {camera.state === "starting"
                     ? "Starting camera…"
                     : "Turn on camera"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setCamera({ state: "native" })}
+                >
+                  Use the phone’s camera app (best on iPhone)
                 </Button>
                 <Button
                   variant="ghost"

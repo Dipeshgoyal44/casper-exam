@@ -36,7 +36,8 @@ type Camera =
   | { state: "starting" }
   | { state: "on"; stream: MediaStream }
   | { state: "error"; error: CameraError }
-  | { state: "aloud" };
+  | { state: "aloud" }
+  | { state: "native" };
 
 export function SessionView({ scenarioId }: { scenarioId: string }) {
   const scenario = getScenario(scenarioId)!;
@@ -117,6 +118,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
       <VideoRunner
         {...common}
         stream={stream}
+        nativeCamera={camera.state === "native"}
         onDone={(videos, log) => save({ videos, log })}
       />
     );
@@ -124,7 +126,7 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
 
   const focus = focusAspect(stats);
   const ready =
-    mode === "typed" || camera.state === "on" || camera.state === "aloud";
+    mode === "typed" || camera.state === "on" || camera.state === "aloud" || camera.state === "native";
 
   return (
     <SessionShell
@@ -231,6 +233,19 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
                 <CameraPreview stream={camera.stream} />
               ) : camera.state === "aloud" ? (
                 <CameraPreview stream={null} />
+              ) : camera.state === "native" ? (
+                <Card className="p-5" data-testid="native-camera-note">
+                  <p>
+                    For each answer, tap <b>Record your answer</b>. Your camera
+                    opens: answer, then tap <b>Use Video</b>.
+                  </p>
+                  <button
+                    className="mt-2 text-sm underline text-ink-soft"
+                    onClick={() => setCamera({ state: "off" })}
+                  >
+                    Change
+                  </button>
+                </Card>
               ) : (
                 <Card className="p-5">
                   {camera.state === "error" && (
@@ -255,6 +270,12 @@ export function SessionView({ scenarioId }: { scenarioId: string }) {
                       {camera.state === "starting"
                         ? "Starting camera…"
                         : "Turn on camera"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCamera({ state: "native" })}
+                    >
+                      Use the phone’s camera app (best on iPhone)
                     </Button>
                     <Button
                       variant="ghost"

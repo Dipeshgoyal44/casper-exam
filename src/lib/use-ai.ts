@@ -42,5 +42,7 @@ export function useAi() {
   const provider = ai ? AI_MODELS[ai.model]?.provider ?? "anthropic" : "anthropic";
   const serverKey = serverKeys ? serverKeys[provider] : null;
   const hasKey = (!!ai && !!keyFor(ai)) || serverKey === true;
-  return { ai, serverKey, hasKey, save };
+  // Video answers are turned into text with OpenAI, whichever model gives the feedback.
+  const canTranscribe = (!!ai && !!ai.openaiKey.trim()) || serverKeys?.openai === true;
+  return { ai, serverKey, hasKey, canTranscribe, checked: serverKeys !== null, save };
 }

@@ -5,35 +5,78 @@ import { useState } from "react";
 import { AspectIcon, Icon } from "./icons";
 import { Button, Card } from "./ui";
 import { ASPECT_LABEL, type Scenario } from "@/content/types";
-import { AI_MODELS, type AiFeedback } from "@/lib/ai-feedback";
-import { saveAttempt, type Attempt } from "@/lib/db";
+import { AI_MODELS, MAX_AUDIO_BYTES, PROVIDER_LABEL, type AiFeedback } from "@/lib/ai-feedback";
+import { recordingsFor, saveAttempt, type Attempt, type AiSettings } from "@/lib/db";
+import { speechWav } from "@/lib/speech-audio";
 import { keyFor, useAi } from "@/lib/use-ai";
 
-/** Optional AI feedback on typed answers. Hidden unless turned on in Settings. */
+/** Turns each video answer into text: sound is pulled out on the phone and only that is sent to OpenAI. */
+async function transcribe(attempt: Attempt, ai: AiSettings): Promise<[string, string]> {
+  const recs = await recordingsFor(attempt.id);
+  const out: [string, string] = ["", ""];
+  for (const q of [0, 1] as const) {
+    const rec = recs.find((r) => r.question === q);
+    if (!rec?.blob.size) continue;
+    let audio: Blob;
+    try {
+      audio = await speechWav(rec.blob);
+    } catch {
+      // The phone couldn't decode it: send the recording itself if it's small enough.
+      if (rec.blob.size > MAX_AUDIO_BYTES) throw new Error(`Couldn’t get the sound out of answer ${q + 1} on this phone.`);
+      audio = rec.blob;
+    }
+    const form = new FormData();
+    form.append("audio", audio, audio.type.includes("wav") ? "answer.wav" : "answer.mp4");
+    const headers: Record<string, string> = {};
+    if (ai.openaiKey.trim()) headers["x-user-api-key"] = ai.openaiKey.trim();
+    const res = await fetch("/api/transcribe", { method: "POST", headers, body: form });
+    const json = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
+    if (!res.ok || typeof json.text !== "string") throw new Error(json.message || `Couldn’t turn answer ${q + 1} into text. Try again shortly.`);
+    out[q] = json.text;
+  }
+  return out;
+}
+
+/** Optional AI feedback on typed answers, or on video answers via a transcript. Hidden unless turned on in Settings. */
 export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attempt; scenario: Scenario; onSaved: (a: Attempt) => void }) {
-  const { ai, serverKey, hasKey } = useAi();
-  const [busy, setBusy] = useState(false);
+  const { ai, serverKey, hasKey, canTranscribe, checked } = useAi();
+  const [busy, setBusy] = useState<"" | "transcribing" | "reading">("");
   const [error, setError] = useState("");
 
   const fb = attempt.aiFeedback;
-  if (!fb && (!ai?.enabled || attempt.mode !== "typed" || !attempt.answers)) return null;
+  const video = attempt.mode === "video" && !!attempt.recordingIds?.length;
+  if (!fb && (!ai?.enabled || (attempt.mode === "typed" ? !attempt.answers : !video))) return null;
+  const provider = ai ? AI_MODELS[ai.model].provider : "anthropic";
 
   async function ask() {
-    if (!ai || !attempt.answers) return;
-    setBusy(true);
+    if (!ai) return;
     setError("");
     try {
+      let current = attempt;
+      let answers = attempt.answers;
+      if (video) {
+        answers = attempt.transcripts;
+        if (!answers) {
+          setBusy("transcribing");
+          answers = await transcribe(attempt, ai);
+          current = { ...attempt, transcripts: answers };
+          await saveAttempt(current);
+          onSaved(current);
+        }
+      }
+      if (!answers) return;
+      setBusy("reading");
       const headers: Record<string, string> = { "content-type": "application/json" };
       const key = keyFor(ai);
       if (key) headers["x-user-api-key"] = key;
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers,
-        body: JSON.stringify({ scenarioId: scenario.id, answers: attempt.answers, model: ai.model }),
+        body: JSON.stringify({ scenarioId: scenario.id, answers, model: ai.model, spoken: video }),
       });
       const json = (await res.json().catch(() => ({}))) as { feedback?: AiFeedback; message?: string };
       if (!res.ok || !json.feedback) throw new Error(json.message || "Couldn’t get feedback. Try again shortly.");
-      const updated = { ...attempt, aiFeedback: json.feedback };
+      const updated = { ...current, aiFeedback: json.feedback };
       await saveAttempt(updated);
       onSaved(updated);
     } catch (e) {
@@ -45,7 +88,7 @@ export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attemp
             : "Couldn’t get feedback.",
       );
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -96,6 +139,13 @@ export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attemp
             It doesn’t predict your Casper result.
           </p>
         </Card>
+      ) : video && !canTranscribe && checked ? (
+        <Card className="mt-3 p-5">
+          <p className="text-ink-soft">Feedback on video answers needs an OpenAI API key, to turn what you said into text.</p>
+          <Link href="/settings#ai" className="mt-2 inline-flex items-center gap-1 text-primary font-semibold">
+            Add a key in Settings <Icon name="arrowRight" size={18} />
+          </Link>
+        </Card>
       ) : !hasKey && serverKey !== null ? (
         <Card className="mt-3 p-5">
           <p className="text-ink-soft">AI feedback is on, but there’s no API key to use yet.</p>
@@ -106,13 +156,14 @@ export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attemp
       ) : (
         <Card className="mt-3 p-5">
           <p className="text-ink-soft">
-            An AI coach reads your typed answers and points out what worked and one thing to improve. Your answers are sent to Anthropic to
-            do this.
+            {video
+              ? `An AI coach reads what you said and points out what worked and one thing to improve. Only the sound is sent: OpenAI turns it into text, then ${PROVIDER_LABEL[provider]} gives the feedback. The video stays on this phone.`
+              : `An AI coach reads your typed answers and points out what worked and one thing to improve. Your answers are sent to ${PROVIDER_LABEL[provider]} to do this.`}
           </p>
-          <Button className="mt-4" icon="sparkle" onClick={ask} disabled={busy || !ai}>
-            {busy ? "Reading your answers…" : "Get AI feedback"}
+          <Button className="mt-4" icon="sparkle" onClick={ask} disabled={!!busy || !ai}>
+            {busy === "transcribing" ? "Listening to your answers…" : busy ? "Reading your answers…" : "Get AI feedback"}
           </Button>
-          {busy && <p className="mt-2 text-sm text-ink-soft">This can take up to half a minute.</p>}
+          {busy && <p className="mt-2 text-sm text-ink-soft">This can take up to a minute.</p>}
           {error && (
             <p role="alert" className="mt-3 text-sm text-danger">
               {error}
@@ -120,6 +171,22 @@ export function AiFeedbackCard({ attempt, scenario, onSaved }: { attempt: Attemp
           )}
         </Card>
       )}
+      {attempt.transcripts && <Transcripts scenario={scenario} transcripts={attempt.transcripts} />}
     </section>
+  );
+}
+
+/** What she said, as transcribed. Useful on its own: reading it back shows filler and missing steps. */
+function Transcripts({ scenario, transcripts }: { scenario: Scenario; transcripts: [string, string] }) {
+  return (
+    <details className="mt-3 rounded-2xl bg-surface-2 p-4" data-testid="transcripts">
+      <summary className="font-semibold cursor-pointer">What you said (transcript)</summary>
+      {scenario.questions.map((q, i) => (
+        <div key={i} className="mt-3">
+          <p className="text-sm font-semibold text-ink-soft">Question {i + 1}: {q}</p>
+          <p className="mt-1 whitespace-pre-wrap">{transcripts[i] || "(no speech picked up)"}</p>
+        </div>
+      ))}
+    </details>
   );
 }

@@ -54,7 +54,9 @@ export type Attempt = {
   videoIssue?: string;
   /** Step-by-step log from a video session that had a problem, for diagnosis. */
   videoLog?: string[];
-  /** Optional AI feedback on typed answers. */
+  /** What was said in each video answer, transcribed for AI feedback. */
+  transcripts?: [string, string];
+  /** Optional AI feedback on typed answers, or on transcripts of video answers. */
   aiFeedback?: AiFeedback;
 };
 

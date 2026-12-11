@@ -15,7 +15,7 @@ A calm, friendly practice app for the **Casper** test and **MMI**, built for a f
 | 1 · Core practice | Onboarding, Home (countdown, today’s 10 min, streak, weakest skill), Learn (9 lessons, weak vs strong), typed practice with official timing, review (self-rating, one thing to improve, redo + compare), spaced repetition, basic progress, settings, backup export/import, sources page | Done |
 | 2 · Video & drive | Video recording (record, replay, delete, on-device), full mock with optional breaks, drive & hike mode (offline, big buttons, read-aloud, two players, roles swap), offline service worker, delete-all-videos with storage readout | Done |
 | 3 · Extras | MMI stations (1, 3 or a full 8-station circuit) with timed follow-ups and changeovers, progress charts (sessions per week, each skill’s trend with a table view), 83 original scenarios | Done |
-| 4 · Depth & AI | Self-rating levels explained per skill, 24 annotated strong example answers, an interview question bank (25 “about you” questions with guidance, private notes and timed out-loud practice), Know the profession (8 sourced NZ explainers with a checked date), optional AI feedback on typed answers | Done |
+| 4 · Depth & AI | Self-rating levels explained per skill, 24 annotated strong example answers, an interview question bank (25 “about you” questions with guidance, private notes and timed out-loud practice), Know the profession (8 sourced NZ explainers with a checked date), optional AI feedback on typed answers, and on video answers via OpenAI speech-to-text | Done |
 | 5 · Just for her | Pip’s path (a phased plan from today to the test date, one task a day: Find your feet → Build up → Test conditions with Saturday mocks → Final week, then MMI prep; reminds about Acuity’s official practice test), My stories (real experiences, shown on matching interview questions), 12 stickers in Pip’s sticker book, a test-day checklist for Casper and MMI day | Done |
 
 Content: 83 original scenarios across vet, study, work, friends & whānau and community settings (all in `docs/review/scenarios.md` for review), 9 lessons. Regenerate the review file with `npm run scenarios:md`.
@@ -69,6 +69,10 @@ Models (choose in Settings): Claude Opus 5.5 (default, roughly 5–10 US cents p
 
 What is sent: the scenario, its questions, the things-to-consider list, the skill rubrics and the typed answers. Nothing else (no name, test date, videos or history).
 
+**Feedback on video answers:** needs an OpenAI key (her own in Settings, or `OPENAI_API_KEY` on Vercel), whichever model gives the feedback. On the phone, the app pulls the sound out of each answer and turns it into a small 16 kHz mono WAV (about 1.9 MB a minute; videos never leave the phone). `/api/transcribe` sends that audio to OpenAI speech-to-text (`gpt-4o-mini-transcribe`, or `OPENAI_TRANSCRIBE_MODEL`). Nothing is stored on the server. The transcripts are saved with the attempt, shown under the feedback as “What you said”, and sent to `/api/feedback` with `spoken: true`, which tells the model to ignore filler words and transcription slips.
+
+**Recording with the phone’s camera app:** next to “Turn on camera” there’s “Use the phone’s camera app (best on iPhone)”. For each answer she taps Record your answer; the phone’s own camera opens (`<input type="file" accept="video/*" capture="user">`), and the clip comes back into the app when she taps Use Video, which moves on to the next question. A clip that comes back after the timer moved on is still saved to the right question. This avoids in-page recording, which gave empty videos on her iPhone.
+
 ### Install on a phone
 
 - **iPhone (Safari):** open the site → Share → **Add to Home Screen**. Opens full screen with its own icon. Installing matters on iPhone: home-screen apps keep their data, while Safari can clear website data after a period of non-use.
@@ -82,7 +86,7 @@ Tested here (automated):
 
 - **Timers:** unit tests against official values (30 s reflection, 3:30 typed, 10 s countdown + 60 s per video answer, 8 min MMI), drift-free phase changes, catch-up after the phone sleeps, pause/resume, skip rules. End-to-end tests drive a full typed session with a fake clock and check the clock reads 0:30 → 3:30 → 0:01 → locked, then auto-saves.
 - **Flows:** onboarding, today’s session, review, streak, redo and compare, dark mode persistence, backup export, sources page, Back-navigation never double-saving.
-- **Video:** record → replay → delete with Chromium’s fake camera; the no-camera “answer out loud” path; delete all videos in Settings.
+- **Video:** record → replay → delete with Chromium’s fake camera; the no-camera “answer out loud” path; delete all videos in Settings; the phone-camera-app path (clips set on the file input, finishing without clips); a clip turned into WAV on the device, transcribed (API mocked) and given feedback. The transcription route was also run against a stand-in OpenAI server: shared key, own key, rejected key, bad file.
 - **Full mock:** 4 video + 7 typed in order, 10-minute and 5-minute optional breaks (skip and run-out), summary.
 - **Drive & hike:** names, roles swapping each round, feedback ratings saved only for the person preparing.
 - **MMI:** reading time choice, 8-minute station, follow-ups appearing over time and on demand, 3-station circuit with changeovers, review.
@@ -105,6 +109,7 @@ Not tested yet (please check on real devices):
 - **Offline on real phones:** the service worker is tested in Chromium. On iPhone, install to the Home Screen and open the app once with signal before relying on it offline.
 - **Phone sleeping mid-timer:** the app asks the phone to keep the screen on (Screen Wake Lock: iPhone with iOS 16.4+, and in an installed app from iOS 18.4). On older phones, or in Low Power Mode, the screen can still lock, and recording stops if it does. Timers catch up when the screen wakes (unit tested).
 - **Backup export on iPhone:** uses the share sheet (Save to Files). Not tried on a real iPhone.
+- **The phone’s camera app on a real iPhone:** whether the clip comes back each time, and whether iPhone Safari can pull the sound out of its videos (if it can’t, only clips under 4 MB can be transcribed).
 - **A real AI feedback response:** no API key was available here, so the quality of the feedback and the real response time (Opus can take 20–40 seconds) still need checking with a real key.
 - **Screen readers:** semantic roles and labels are in place but haven’t been tried with VoiceOver/TalkBack.
 

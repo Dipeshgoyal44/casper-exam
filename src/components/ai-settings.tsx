@@ -31,11 +31,12 @@ export function AiSettingsSection() {
         <div className="flex items-start gap-4">
           <span className="flex-1">
             <span className="block font-semibold">
-              Get AI feedback on typed answers
+              Get AI feedback on your answers
             </span>
             <span className="block text-sm text-ink-soft">
               Optional and off by default. A button appears on the review
-              screen. It’s practice feedback, not a Casper score.
+              screen. It’s practice feedback, not a Casper score. Video
+              answers need an OpenAI key, to turn speech into text.
             </span>
           </span>
           <button
@@ -229,7 +230,12 @@ export function AiSettingsSection() {
                   When you ask for feedback, your typed answers and the scenario
                   are sent through this app’s server to {providerName}. Your key
                   goes with them for that request only and isn’t stored on the
-                  server. Videos and anything else stay on this phone.
+                  server.
+                </li>
+                <li>
+                  For a video answer, only the sound is sent: OpenAI turns it
+                  into text, which is then used like a typed answer. The video
+                  itself and anything else stay on this phone.
                 </li>
                 <li>Don’t put names or private details in answers you send.</li>
               </ul>

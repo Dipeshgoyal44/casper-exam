@@ -58,7 +58,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { scenarioId?: unknown; answers?: unknown; model?: unknown };
+  let body: { scenarioId?: unknown; answers?: unknown; model?: unknown; spoken?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -97,7 +97,9 @@ export async function POST(req: NextRequest) {
     return fail(
       400,
       "too_short",
-      "Write a bit more first. There isn’t enough to give feedback on.",
+      body.spoken === true
+        ? "There wasn’t enough speech in the videos to give feedback on."
+        : "Write a bit more first. There isn’t enough to give feedback on.",
     );
   }
 
@@ -115,7 +117,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const system = buildSystemPrompt();
+  const system = buildSystemPrompt(body.spoken === true);
   const user = buildUserPrompt(scenario, answers as [string, string]);
   try {
     const text =
